@@ -1,0 +1,152 @@
+// Browser smoke tests: serves public/ locally with a fake /api/geocode and drives the page in Chromium.
+// Run: npm test   (first time: npx playwright install chromium)
+// Screenshots land in test-results/.
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname } from 'node:path';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const ROOT = new URL('../public/', import.meta.url);
+const OUT = new URL('../test-results/', import.meta.url);
+await mkdir(OUT, { recursive: true });
+const shot = n => new URL(n, OUT).pathname;
+
+// fake geocoder: a few known answers, one miss, one outage
+const FIX = {
+  '314 3rd st, east northport': { lat: 40.8745, lon: -73.329, label: '314 3rd Street, East Northport', precision: 'address' },
+  '10 broadway, hicksville': { lat: 40.7684, lon: -73.5251, label: '10 Broadway, Hicksville', precision: 'address' },
+};
+let apiDown = false;
+const server = createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/api/geocode') {
+    if (apiDown) { res.writeHead(502, { 'content-type': 'application/json' }); return res.end('{"error":"geocoder error"}'); }
+    const hit = FIX[(u.searchParams.get('q') || '').toLowerCase()];
+    res.writeHead(hit ? 200 : 404, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify(hit || { error: 'notfound' }));
+  }
+  const path = u.pathname === '/' ? 'index.html' : u.pathname.slice(1);
+  try {
+    const body = await readFile(new URL(path, ROOT));
+    res.writeHead(200, { 'content-type': { '.html': 'text/html', '.svg': 'image/svg+xml' }[extname(path)] || 'application/octet-stream' });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+let pass = 0, fail = 0;
+const t = async (name, fn) => { try { await fn(); pass++; console.log('  ok  ', name); } catch (e) { fail++; console.error('  FAIL', name, '\n   ', e.message.split('\n').slice(0, 4).join('\n    ')); } };
+async function open(viewport, mobile = false) {
+  const ctx = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile });
+  const page = await ctx.newPage(); page.errors = [];
+  page.on('pageerror', e => page.errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
+  await page.goto(BASE); await page.waitForTimeout(700); return page;
+}
+async function trip(page, from, to) {
+  await page.fill('#from', from); await page.fill('#to', to); await page.press('#to', 'Enter');
+  await page.waitForFunction(() => document.querySelector('#out .strip, #out .warn'), null, { timeout: 5000 });
+  await page.waitForTimeout(150);
+}
+
+// ---------- desktop ----------
+const d = await open({ width: 1440, height: 900 });
+await t('desktop: loads with no errors, map fitted, options hidden', async () => {
+  assert.deepEqual(d.errors, []);
+  assert.equal(await d.title(), 'Long Island, by road');
+  assert.notEqual(await d.textContent('#zr'), '100%');
+  assert.equal(await d.$eval('#opts', e => e.hidden), true);
+  await d.screenshot({ path: shot('desktop-load.png') });
+});
+const PAIRS = [['Huntington', 'Jones Beach'], ['Jones Beach', 'Riverhead'], ['Syosset', 'Montauk'], ['New York', 'Orient Point'],
+  ['Throgs Neck Br', 'Fire Island'], ['Montauk', 'New York'], ['Hauppauge', 'Smith Point'], ['Glen Oaks', 'Heckscher State Park'],
+  ['Port Jeff Sta.', 'Robert Moses'], ['Seaford', 'Woodbury']];
+for (const [f, to] of PAIRS) await t(`desktop route: ${f} → ${to}`, async () => {
+  await trip(d, f, to);
+  assert.ok(await d.$('#out svg.strip'), 'strip drawn');
+  assert.match(await d.textContent('#sum'), /change|no changes/);
+  assert.ok(await d.$$eval('#route path', p => p.length) > 0, 'route drawn on map');
+  assert.deepEqual(d.errors, []);
+});
+await d.screenshot({ path: shot('desktop-route.png') });
+await t('desktop: tapping a shield avoids that road', async () => {
+  await trip(d, 'Huntington', 'Jones Beach'); const before = await d.innerHTML('#out');
+  await d.click('#out .shb rect >> nth=0'); await d.waitForTimeout(500);
+  assert.match(await d.textContent('#opts'), /avoiding/); assert.notEqual(await d.innerHTML('#out'), before);
+});
+await t('desktop: "by way of" chip reroutes', async () => {
+  await trip(d, 'Huntington', 'Jones Beach');
+  const chips = await d.$$('#via .vb:not(.sel)'); assert.ok(chips.length > 0, 'alternatives offered');
+  const before = await d.innerHTML('#out'); await chips[0].click(); await d.waitForTimeout(500);
+  assert.notEqual(await d.innerHTML('#out'), before); assert.match(await d.textContent('#opts'), /by way of/);
+});
+await t('desktop: typed intent "Syosset to Montauk via the LIE"', async () => {
+  await d.fill('#from', 'Syosset to Montauk via the LIE'); await d.fill('#to', ''); await d.press('#from', 'Enter');
+  await d.waitForSelector('#out .strip'); assert.equal(await d.inputValue('#to'), 'Montauk');
+});
+await t('desktop: address start (via /api/geocode) gets a dot, stub and miles', async () => {
+  await trip(d, '314 3rd St, East Northport', 'Robert Moses');
+  const txt = await d.textContent('#out'); assert.match(txt, /314 3rd St/); assert.match(txt, /≈\d/);
+  await d.screenshot({ path: shot('desktop-address.png') });
+});
+await t('desktop: unknown address says so', async () => {
+  await trip(d, '99 Nowhere Lane, Atlantis', 'Montauk'); assert.match(await d.textContent('#out'), /Couldn’t|Couldn't/);
+});
+await t('desktop: geocoder outage says so, without breaking the page', async () => {
+  apiDown = true; await trip(d, '10 Broadway, Hicksville', 'Montauk'); apiDown = false;
+  assert.match(await d.textContent('#out'), /isn’t available|Couldn’t/); assert.deepEqual(d.errors, []);
+});
+await t('desktop: swap and clear', async () => {
+  await trip(d, 'Huntington', 'Jones Beach'); await d.click('#swap');
+  assert.equal(await d.inputValue('#from'), 'Jones Beach'); assert.equal(await d.inputValue('#to'), 'Huntington');
+  await d.click('#clear'); await d.waitForTimeout(300);
+  assert.equal(await d.inputValue('#from'), ''); assert.equal(await d.$eval('#opts', e => e.hidden), true);
+  assert.equal(await d.textContent('#sum'), '');
+});
+await t('desktop: From only finds the place', async () => {
+  await d.fill('#from', 'Riverhead'); await d.fill('#to', ''); await d.press('#from', 'Enter'); await d.waitForTimeout(500);
+  assert.equal(await d.$eval('#info', e => e.hidden), false);
+});
+
+// ---------- every pair of places, run through the router and both diagrams ----------
+await t('all place pairs: route + desktop strip + phone diagram render without exceptions', async () => {
+  const r = await d.evaluate(() => {
+    const L = __LI, names = [...L.PL.keys()].filter(n => !/exit/.test(n)); let ok = 0, noRoute = [], bad = [];
+    for (const f of names) for (const to of names) { if (f === to) continue;
+      const A = L.PL.get(f), B = L.PL.get(to); if (A.nodes.some(n => B.nodes.includes(n))) continue;
+      try { const legs = L.route(A.nodes, B.nodes, false); if (!legs) { noRoute.push(f + '→' + to); continue; }
+        const a = { name: f, nodes: A.nodes }, b = { name: to, nodes: B.nodes };
+        if (!L.stripMap(legs, a, b).s || !L.stripCompass(legs, a, b, 360).s) throw new Error('empty'); ok++;
+      } catch (e) { bad.push(f + '→' + to + ': ' + e.message); } }
+    return { ok, noRoute: noRoute.length, noRouteEx: noRoute.slice(0, 5), bad: bad.slice(0, 10), badN: bad.length };
+  });
+  console.log(`        ${r.ok} pairs drawn, ${r.noRoute} with no route${r.noRoute ? ' e.g. ' + r.noRouteEx.join(', ') : ''}`);
+  assert.equal(r.badN, 0, r.bad.join('\n'));
+});
+
+// ---------- phone ----------
+const m = await open({ width: 390, height: 844 }, true);
+await t('phone: loads with no errors', async () => { assert.deepEqual(m.errors, []); await m.screenshot({ path: shot('phone-load.png') }); });
+for (const [f, to] of [['Jones Beach', 'Riverhead'], ['314 3rd St, East Northport', 'Robert Moses'], ['Glen Oaks', 'Heckscher State Park']])
+  await t(`phone route: ${f} → ${to} fits the screen`, async () => {
+    await trip(m, f, to);
+    const box = await m.$eval('#out svg.cstrip', s => { const b = s.getBoundingClientRect(); return { l: b.left, r: b.right, h: b.height }; });
+    assert.ok(box.l >= 0 && box.r <= 390, `diagram inside the screen (${box.l}–${box.r})`);
+    const header = await m.$eval('#sound', e => e.getBoundingClientRect().height);
+    assert.ok(header < 844 * 0.8, `header leaves room for the map (${header}px)`);
+    const outScroll = await m.$eval('#out', e => e.scrollHeight - e.clientHeight);
+    assert.ok(outScroll <= 2, `whole diagram visible without scrolling (${outScroll}px hidden)`);
+    assert.deepEqual(m.errors, []);
+    await m.screenshot({ path: shot(`phone-${f.split(/[ ,]/)[0].toLowerCase()}.png`) });
+  });
+await t('phone: tapping a shield avoids that road', async () => {
+  await trip(m, 'Huntington', 'Jones Beach'); await m.tap('#out .shb >> nth=0'); await m.waitForTimeout(500);
+  assert.match(await m.textContent('#opts'), /avoiding/);
+});
+
+await browser.close(); server.close();
+console.log(`smoke: ${pass} passed, ${fail} failed`);
+if (fail) process.exitCode = 1;

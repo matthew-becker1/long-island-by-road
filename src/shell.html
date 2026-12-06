@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Long Island, by road</title>
+<meta name="description" content="A diagram of Long Island’s highways, drawn like a subway map. Pick where you’re going and it shows the main roads to take.">
+<meta name="theme-color" content="#b3d2db">
+<meta property="og:title" content="Long Island, by road">
+<meta property="og:description" content="Long Island’s highways as a diagram. Pick where you’re going; get the main roads to take.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=Inter:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* VOICE: a printed transit diagram; IDEA: the interface is lettering set in the Long Island Sound;
+   PICTURE: the v21 diagram, full bleed; COLOUR: Sound, ocean, paper, ink, road colours;
+   TYPE: Arimo (the diagram's own face); LAYOUT: water band on top, island below, no panels */
+:root{--sound:#b3d2db;--ocean:#5d8ea6;--paper:#f5f1e8;--ink:#1f1d1a;--wt:#3f6a7a;--wt2:#5c7480;--tag:#3d4a3f;--f:Arimo,Arial,'Helvetica Neue',Helvetica,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--sound);color:var(--ink);font-family:var(--f);-webkit-font-smoothing:antialiased}
+body{display:grid;grid-template-rows:auto 1fr}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* the Sound: all words live here, centred like a title block */
+#sound{position:relative;z-index:2;background:var(--sound);padding:16px 64px 10px;text-align:center}
+.kicker{margin:0 0 4px;font:italic 700 15px var(--f);letter-spacing:.14em;color:var(--wt)}
+.ask{font:400 clamp(19px,2vw,26px)/1.6 var(--f);color:var(--wt)}
+.ask label{font-style:italic}
+.ask input[type=text]{font:700 clamp(19px,2vw,26px) var(--f);color:var(--ink);background:transparent;border:0;border-bottom:1.5px solid var(--wt);padding:0 2px 1px;width:min(17ch,30vw);border-radius:0;text-align:center}
+.ask input[type=text]::placeholder{color:#7f9ca7;font-weight:400;font-style:italic}
+.ask input:focus{outline:none;border-bottom-color:var(--ink)}
+.ask input::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
+.swap{font:400 18px var(--f);color:var(--wt);background:none;border:0;cursor:pointer;padding:0 10px}
+.go{font:700 18px/1 var(--f);color:var(--paper);background:var(--wt);border:0;border-radius:50%;width:34px;height:34px;margin-left:10px;cursor:pointer;vertical-align:4px}
+.go:hover{background:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.opts{margin-top:4px;font:italic 400 13.5px var(--f);color:var(--wt);display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
+.vl{margin-right:2px}
+.vb{background:none;border:0;padding:2px 3px;cursor:pointer;border-radius:4px;opacity:1;line-height:0}
+.vb svg{display:block}
+.opt{margin-left:14px;cursor:pointer;white-space:nowrap}
+.opt input{accent-color:var(--wt);width:14px;height:14px;vertical-align:-2px;margin:0 3px 0 0}
+.lite{font:italic 400 13.5px var(--f);color:var(--wt);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;margin-left:10px}
+/* the trip, set as a line of shields and interchange symbols */
+#out{max-width:1200px;margin:6px auto 0}
+#out:empty{display:none}
+.legs{list-style:none;margin:6px 0 0;padding:0;display:flex;justify-content:center;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.legs li{display:flex;align-items:center;gap:6px;font:400 14px var(--f);color:var(--ink)}
+.legs .arrow{color:var(--wt);font-size:15px}
+.legs .dot{width:11px;height:11px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px #fff}.legs .dot.end{background:#c8312b}
+.legs .sm{font:italic 400 12.5px var(--f);color:var(--wt2)}
+.legs .dir{font:italic 400 13px var(--f);color:var(--wt)}
+.legs .io{display:inline-flex;align-items:center;gap:4px}
+.legs .to{font:italic 400 12px var(--f);color:var(--wt2)}
+.legs .ramp{font:700 12px var(--f);color:#5f5a54}
+.mm{display:block;flex:none}
+.shb{background:none;border:0;padding:0;cursor:pointer;line-height:0;border-radius:3px}
+.shb:hover{box-shadow:0 0 0 2px #c8312b}
+.sum{margin:6px 0 0;font:italic 400 13px var(--f);color:var(--wt2)}
+.hintx{color:#7f9ca7}
+.pref{margin:4px 0 0;font:italic 400 13px var(--f);color:var(--wt);display:flex;justify-content:center;align-items:center;gap:4px}
+.pv{line-height:0}.rm{background:none;border:0;color:var(--wt);font:400 16px var(--f);cursor:pointer;padding:0 6px 0 0}
+.warn{font:italic 400 14px var(--f);color:#8a2a1f;margin:6px 0 0}
+#info{max-width:1100px;margin:8px auto 0;font:400 14px/1.5 var(--f);color:var(--ink)}
+#info[hidden]{display:none}
+#info h2{display:inline;margin:0;font:700 17px var(--f);vertical-align:middle}
+#info .meta{font-style:italic;color:var(--wt2);margin-left:8px}
+#info .row{margin-top:2px}
+#info .rl{display:inline;margin:0;padding:0;list-style:none}
+#info .rl li{display:inline-block;margin-right:14px;white-space:nowrap}
+#info .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+#info .acts{display:inline-block;margin-left:4px}
+#info .acts button{font:italic 400 14px var(--f);color:var(--wt);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0 8px 0 0}
+#info .x{display:inline;background:none;border:0;color:var(--wt);font:400 18px var(--f);cursor:pointer;padding:0 0 0 8px}
+.ico{display:inline-block;vertical-align:middle;margin-right:8px;line-height:0}.ico svg{display:inline-block}
+
+/* the trip, drawn as a strip map in the Sound */
+.stripw{overflow-x:auto;overflow-y:hidden;margin:8px auto 0;scrollbar-width:thin}
+.strip{display:block;margin:0 auto}
+.strip .sname{font:700 13px var(--f);fill:var(--ink)}.strip .sdir{font:italic 400 11px var(--f);fill:var(--wt2);letter-spacing:.02em}
+.strip .sjn{font:400 11.5px var(--f);fill:var(--ink)}
+.strip .scap{font:italic 400 7.5px var(--f);fill:var(--wt2);letter-spacing:.04em}
+.strip .sex{font:700 11px var(--f);fill:#fff}
+.strip .send{font:700 12.5px var(--f);fill:var(--ink)}
+.strip .sml{font:italic 400 10.5px var(--f);fill:var(--wt2)}
+.strip .sstub{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:3 4;stroke-linecap:round}
+.strip .spin{fill:var(--ink);stroke:#fff;stroke-width:3}.strip .spin.end{fill:#c8312b}
+.strip .scar{fill:var(--ink);stroke:#fff;stroke-width:1.5}
+.strip .shb,.strip .smk{cursor:pointer;outline:none}
+.strip .shb:hover .sname,.strip .shb:focus-visible .sname{fill:#c8312b;text-decoration:line-through}
+.strip .smk:hover,.strip .smk:focus-visible{filter:url(#lift)}
+.opts[hidden],#pkopt[hidden]{display:none!important}
+.grp{display:inline-flex;align-items:center;gap:3px;margin:0 8px}
+.vb{position:relative}.x2{font:400 15px var(--f);color:var(--wt);margin-left:3px;line-height:22px}
+.vb.sel{box-shadow:none;display:inline-flex;align-items:center}
+/* the map */
+#stage{position:relative;min-height:0}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#map.dragging{cursor:grabbing}
+text{pointer-events:none}
+.tagt{font:700 11.5px var(--f);text-anchor:middle}
+.shn{font:700 11px var(--f);text-anchor:middle}
+.hit{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke;cursor:pointer}
+.mk,.dest{cursor:pointer;outline:none}
+.mk:focus-visible,.dest:focus-visible{filter:url(#lift)}
+.l-ex,.l-pl,.l-town,.l-wsm{transition:opacity .25s}
+body[data-z="0"] .l-ex,body[data-z="0"] .l-pl,body[data-z="0"] .l-town,body[data-z="0"] .l-wsm{opacity:0}
+body[data-z="1"] .l-ex,body[data-z="1"] .l-pl{opacity:0}
+body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(1.5)}
+#route path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#route .rcase{stroke:var(--ink);stroke-width:14}
+#route .mkc{pointer-events:none}
+#route .car{fill:#fff;stroke:var(--ink);stroke-width:2.5}
+.pin{fill:var(--ink);stroke:#fff;stroke-width:3}.pin.end{fill:#c8312b}
+.stub{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:3 4;stroke-linecap:round}
+.youl{font:700 12px var(--f);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:4px}
+.ping{fill:none;stroke:#c8312b;stroke-width:3;animation:ping 1.1s ease-out 2}
+@keyframes ping{from{r:6}to{r:34;stroke-width:.5}}
+/* controls set in the ocean */
+#zoom{position:absolute;right:16px;top:12px;display:flex;gap:2px;align-items:center;font:italic 400 13px var(--f);color:var(--wt)}
+#zoom button{font:700 20px/1 var(--f);color:var(--wt);background:none;border:0;width:34px;height:34px;cursor:pointer;border-radius:3px}
+#zoom button:hover{color:var(--ink)}
+#zoom button:focus-visible{outline:2px solid var(--ink)}
+#zr{min-width:40px;text-align:center}
+.hint{position:absolute;left:clamp(12px,2.5vw,32px);bottom:20px;font:italic 400 13px var(--f);color:#e6f0f3;pointer-events:none;transition:opacity .6s}
+.hint.gone{opacity:0}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:700 12px var(--f);padding:4px 7px;border-radius:3px;white-space:nowrap;z-index:9}
+@media (max-width:860px){
+ .ask input[type=text]{width:12ch}
+}
+
+
+/* ---- header: one type system, everything on a centre line ---- */
+#sound{padding:12px 20px 14px}
+.rail{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 0 10px}
+.rail .kicker{grid-column:2;margin:0;font:italic 700 12px/1 var(--f);letter-spacing:.12em;color:var(--wt);text-align:center;padding:0}
+#zoom{position:static;grid-column:3;justify-self:end;gap:0;font:italic 400 12px var(--f)}
+#zoom button{width:26px;height:26px;font:400 17px/1 var(--f)}
+#zr{min-width:34px;text-align:center}
+.ask{font:italic 400 20px/1 var(--f);color:var(--wt);display:flex;justify-content:center;align-items:center;gap:10px}
+.ask label{font-style:italic}
+.ask input[type=text]{font:700 20px/1.2 var(--f);width:15ch;text-align:left;padding:2px 2px 5px;border-bottom-width:1.5px}
+.swap{padding:0;font-size:16px;line-height:1}
+.go{width:30px;height:30px;font:700 15px/1 var(--f);margin:0 0 0 2px;vertical-align:0}
+#out{margin:14px auto 0}
+.stripw{margin:0 auto}
+.opts{margin-top:6px;gap:8px 22px;font:italic 400 13px/1.4 var(--f);color:var(--wt)}
+.opts>*{display:inline-flex;align-items:center;gap:4px}
+#sum{color:var(--wt2)}#sum:empty{display:none}#via:empty{display:none}
+#via{gap:20px}#via .grp{margin:0}
+.opt,.lite{margin:0;font:italic 400 13px var(--f)}
+.warn{margin:12px 0 0;font-size:13px}
+#info{margin:12px auto 0}
+/* phone: the trip runs down the screen like a line diagram on a station wall */
+.vstrip,.cstrip{display:block;margin:0 auto}
+@media (max-width:640px){
+ #sound{padding:10px 14px 12px}
+ .rail{grid-template-columns:auto 1fr;margin-bottom:8px}.rail .kicker{grid-column:1;text-align:left}#zoom{grid-column:2}
+ .ask{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;position:relative;padding-right:40px;font-size:17px;text-align:left}
+ .ask input[type=text]{width:100%;font-size:17px}
+ .ask .swap{display:none}
+ .ask .go{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
+ #out{margin-top:12px;max-height:46vh;overflow-y:auto}
+ .stripw{overflow:visible}
+ .opts{justify-content:flex-start;text-align:left;gap:8px 18px}
+}
+#stage{position:relative}#credit{position:absolute;right:10px;bottom:6px;z-index:2;margin:0;font:italic 400 10.5px var(--f);color:#dfe9ec;pointer-events:auto}#credit a{color:inherit}#credit[hidden]{display:none}
+</style>
+</head>
+<body data-z="2">
+<header id="sound">
+ <div class="rail"><p class="kicker">Long Island, by road</p><div id="zoom"><button id="zout" type="button" aria-label="Zoom out">−</button><span id="zr">100%</span><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zfit" type="button" aria-label="Fit the island">⤢</button></div></div>
+ <form id="rform" class="ask" autocomplete="off">
+  <label for="from">From</label> <input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><label for="to">to</label> <input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><button class="go" type="submit" aria-label="Show the way">→</button>
+ </form>
+ <div id="out" aria-live="polite"></div>
+ <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label><button id="clear" class="lite" type="button">clear</button></div>
+ <div id="info" hidden aria-live="polite"></div>
+</header>
+<datalist id="places"></datalist>
+<main id="stage">
+ <p id="credit" hidden>Address lookup © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+ <svg id="map" role="img" aria-label="Diagram of Long Island's highways, from Queens to the East End"></svg>
+</main>
+<div id="tip" hidden></div>
+<script>
+const MAP=__MAP__;
+const INST=__INST__;
+const SYMS=__SYMS__;
+</script>
+<script>__APP__</script>
+</body>
+</html>
