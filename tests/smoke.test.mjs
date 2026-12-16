@@ -137,6 +137,16 @@ await t('desktop: zooming in drops the header back to the top; fitting lifts it 
   assert.equal(await hd(), true);
 });
 
+await t('desktop: zoomed in, dragging down can\'t pull the land below the header', async () => {
+  await d.click('#zfit'); await d.waitForTimeout(900);
+  await d.click('#zin'); await d.click('#zin'); await d.waitForTimeout(700);
+  const box = await d.$eval('#map', e => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
+  await d.mouse.move(box.x, box.y); await d.mouse.down(); await d.mouse.move(box.x, box.y + 400, { steps: 8 }); await d.mouse.up(); await d.waitForTimeout(300);
+  const top = await d.$eval('#world', e => { const m = e.getAttribute('transform').match(/translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)/); return 140 * +m[3] + +m[2] });
+  assert.ok(top <= 0.5, `land top at ${top}px`);
+  await d.click('#zfit'); await d.waitForTimeout(900);
+});
+
 // ---------- every pair of places, run through the router and both diagrams ----------
 await t('all place pairs: route + desktop strip + phone diagram render without exceptions', async () => {
   const r = await d.evaluate(() => {

@@ -464,15 +464,18 @@ function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelec
  headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
 function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
 let raf=null,animEnd=0;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;animEnd=t0+D;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
-function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
+/* once zoomed in past the whole island, the Sound above the land is locked off: zooming or dragging by hand
+   can't pull the land down and open a band of empty water under the header */
+function lockTop(T){const top=LAND.y*T.k+T.y;if(top>0&&LAND.w*T.k>W())T.y-=top;return T}
+function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go(lockTop({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r}),anim)}
 function focus(x,y,k=1.6){autoFit=false;go({k,x:W()/2-x*k,y:H()/2-y*k})}
 function focusBox(pts){autoFit=false;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
 svg.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0022));zoomAt(f,e.offsetX,e.offsetY,false)},{passive:false});
 const ptrs=new Map();let drag=null,moved=0;
 svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y};else if(ptrs.size===2){const [a,b]=[...ptrs.values()];drag={pinch:Math.hypot(a.x-b.x,a.y-b.y),k:V.k,vx:V.x,vy:V.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}});
 svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)){hover(e);return}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!drag)return;
- if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V={k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r};apply();autoFit=false;moved=99;return}
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){autoFit=false;V.x=drag.vx+dx;V.y=drag.vy+dy;apply();svg.classList.add('dragging')}});
+ if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V=lockTop({k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r});apply();autoFit=false;moved=99;return}
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){autoFit=false;V=lockTop({k:V.k,x:drag.vx+dx,y:drag.vy+dy});apply();svg.classList.add('dragging')}});
 const end=e=>{ptrs.delete(e.pointerId);if(ptrs.size===0){drag=null;svg.classList.remove('dragging')}else if(ptrs.size===1){const [a]=[...ptrs.values()];drag={x:a.x,y:a.y,vx:V.x,vy:V.y}}};
 svg.addEventListener('pointerup',e=>{const was=moved;end(e);if(was<=4)click(e)});svg.addEventListener('pointercancel',end);
 svg.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(1.8,e.offsetX,e.offsetY,true)});
