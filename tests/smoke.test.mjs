@@ -116,9 +116,25 @@ await t('desktop: swap and clear', async () => {
   assert.equal(await d.inputValue('#from'), ''); assert.equal(await d.$eval('#opts', e => e.hidden), true);
   assert.equal(await d.textContent('#sum'), '');
 });
-await t('desktop: From only finds the place', async () => {
-  await d.fill('#from', 'Riverhead'); await d.fill('#to', ''); await d.press('#from', 'Enter'); await d.waitForTimeout(500);
-  assert.equal(await d.$eval('#info', e => e.hidden), false);
+await t('desktop: a start with no destination keeps the whole island in view and moves on to To', async () => {
+  await d.click('#zfit'); await d.waitForTimeout(600);
+  const zr = () => d.$eval('#zr', e => e.textContent);
+  const before = await zr();
+  await d.fill('#from', 'Riverhead'); await d.fill('#to', ''); await d.press('#from', 'Enter'); await d.waitForTimeout(600);
+  assert.equal(await zr(), before);
+  assert.equal(await d.$eval('#info', e => e.hidden), true);
+  assert.equal(await d.evaluate(() => document.activeElement.id), 'to');
+  await d.fill('#from', '');
+});
+
+await t('desktop: zooming in drops the header back to the top; fitting lifts it again', async () => {
+  await d.click('#zfit'); await d.waitForTimeout(900);
+  const hd = () => d.$eval('#sound', e => e.classList.contains('lifted'));
+  assert.equal(await hd(), true);
+  await d.click('#zin'); await d.waitForTimeout(600);
+  assert.equal(await hd(), false);
+  await d.click('#zfit'); await d.waitForTimeout(900);
+  assert.equal(await hd(), true);
 });
 
 // ---------- every pair of places, run through the router and both diagrams ----------
