@@ -140,6 +140,8 @@ function nearestRoad(ll,noPk){let best=null;
    if(!best||d<best.d)best={road:k,a:ns[i],b:ns[i+1],u,d}}}
  return best}
 const MI=km=>km*0.621371;
+// how far along the road from the point nearest the address to one end of its stretch, so the route drives to the nearer interchange
+const alongKm=(nr,id)=>KM(nr.a.geo,nr.b.geo)*(id===nr.a.id?nr.u:1-nr.u);
 /* address lookup: inside Claude, the page asks Claude; on the web it asks /api/geocode (OpenStreetMap, via a small server function) */
 let SAMPLE=null;const IN_CLAUDE=!!(window.claude&&claude.use);const WEB_GEO=!IN_CLAUDE&&/^https?:$/.test(location.protocol);
 let CANGEO=WEB_GEO;if(IN_CLAUDE)claude.use('sample').then(s=>{SAMPLE=s;CANGEO=!!s;document.body.classList.toggle('canaddr',!!s)}).catch(()=>{});
@@ -195,16 +197,23 @@ function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(
 function fit(anim=true,box=LAND,pad){autoFit=true;const narrow=NARROW.matches;if(pad==null)pad=narrow?Math.max(8,W()*0.02):40;
  const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim);headFit=true;headLater(anim?480:0)}
 /* centre the title and search boxes in the open water between the top of the page and the "Long Island Sound" label.
-   Measured only after the map is fitted; dropped back to the top while a route or card is showing, or once the map is zoomed or panned. */
+   Measured only after the map is fitted; dropped back to the top while a route or card is showing, or once the map is zoomed or panned.
+   While a route is showing the title and boxes sit at the top, and the route line (with its modify route box) is centred
+   in the water between the boxes and that label instead. */
 let headD=0,headT=0,headFit=false;
 const setHd=d=>{const hd=document.getElementById('sound');hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
-/* zoomed or panned by hand: the header goes back to the top of the page so it stays clear of the map */
-const headTop=()=>{if(document.getElementById('sound').classList.contains('lifted'))setHd(0)};
-function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform');
- const busy=document.getElementById('out').innerHTML.trim()!==''||!document.getElementById('info').hidden;
+/* zoomed or panned by hand: the header and route line go back to the top of the page so they stay clear of the map */
+const headTop=()=>{const hd=document.getElementById('sound');if(hd.classList.contains('lifted'))setHd(0);if(parseFloat(hd.style.getPropertyValue('--od'))>0)hd.style.setProperty('--od','0px')};
+function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform'),ob=document.getElementById('out'),op=document.getElementById('opts');
+ const busy=ob.innerHTML.trim()!==''||!document.getElementById('info').hidden;
  const set=setHd;
- if(busy||!autoFit){set(0);return}if(!headFit){set(headD);return}headFit=false;const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
- const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));if(!lab)return;
+ const setO=d=>{hd.style.setProperty('--od',d+'px')};
+ const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
+ const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));
+ if(busy){set(0);if(!state.route||!document.getElementById('info').hidden||!lab){setO(0);return}if(!autoFit){setO(0);return}
+  const fb=fm.getBoundingClientRect().bottom-ty(fm),top=ob.getBoundingClientRect().top-ty(ob),bot=(op.hidden?ob:op).getBoundingClientRect().bottom-ty(op.hidden?ob:op),L=lab.getBoundingClientRect().top;
+  setO(Math.max(0,Math.round(fb+(L-fb-(bot-top))/2-top)));return}
+ setO(0);if(!autoFit){set(0);return}if(!headFit){set(headD);return}headFit=false;if(!lab)return;
  const top=kk.getBoundingClientRect().top-ty(kk),bot=fm.getBoundingClientRect().bottom-ty(fm),L=lab.getBoundingClientRect().top;
  headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
 function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
@@ -301,7 +310,6 @@ function drawVia(){const el=document.getElementById('via'),op=document.getElemen
  const add=k=>`<button type="button" class="vb" data-via="${k}" title="Take ${esc(ROADS[k].full)}" aria-label="Take ${esc(ROADS[k].full)}">${shieldHTML(k,22)}<span class="pl">+</span></button>`;
  const back=k=>`<button type="button" class="vb off" data-unavoid="${k}" title="Allow ${esc(ROADS[k].full)} again" aria-label="Allow ${esc(ROADS[k].full)} again">${shieldHTML(k,22)}<span class="pl">+</span></button>`;
  el.innerHTML=alts.map(add).join('')+[...pref.avoid].map(back).join('');
- const pk=!!(state.usesPk||trk.checked);document.getElementById('pkopt').hidden=!pk;
  document.getElementById('none').hidden=!!(alts.length||pref.avoid.size);
  const open=!!state.optOpen&&!!state.route;pn.hidden=!open;ob.setAttribute('aria-expanded',open);document.body.classList.toggle('modding',open);
  op.hidden=!(state.route||pref.via||pref.avoid.size);ob.hidden=!state.route;
@@ -320,10 +328,10 @@ async function resolveAny(v,noPk){const e=exact(v);if(e)return e;
    const r=ROADS[nr.road];const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;
    const nodes=nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id];
    const cand=NODES.filter(n=>n.geo&&[...n.roads].some(k=>!(noPk&&ROADS[k].type==='p'))).map(n=>({n,d:KM([g.lat,g.lon],n.geo)})).filter(o=>o.d<9).sort((x,y)=>x.d-y.d).slice(0,10);
-   const cost={};for(const o of cand)cost[o.n.id]=o.d*18*2.5;for(const id of nodes)cost[id]=Math.min(cost[id]??1e9,nr.d*18*2.5+18);
+   const cost={};for(const o of cand)cost[o.n.id]=o.d*18*2.5;for(const id of nodes)cost[id]=Math.min(cost[id]??1e9,(nr.d+alongKm(nr,id))*18*2.5+18);
    return {name:g.label||v,nodes:[...new Set([...nodes,...cand.map(o=>o.n.id)])],cost,addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}
  const f=resolve(v);if(f)return f;
- if(CANGEO){try{const g=await geocode(v.trim());const nr=nearestRoad([g.lat,g.lon],noPk);if(nr){const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;return {name:g.label||v,nodes:nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id],addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}}catch(e){}}
+ if(CANGEO){try{const g=await geocode(v.trim());const nr=nearestRoad([g.lat,g.lon],noPk);if(nr){const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;const nodes=nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id];const cost={};for(const id of nodes)cost[id]=(nr.d+alongKm(nr,id))*18*2.5+18;return {name:g.label||v,nodes,cost,addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}}catch(e){}}
  return null}
 function clearRoute(){state.route=null;state.drawn=null;{const e=document.getElementById('sum');if(e)e.textContent=''}routeG.innerHTML='';pinsG.innerHTML='';document.body.classList.remove('routing','spotting');for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
 let runId=0;const pref={via:null,avoid:new Set()};
