@@ -75,16 +75,22 @@ await d.screenshot({ path: shot('desktop-route.png') });
 await t('desktop: tapping a shield avoids that road', async () => {
   await trip(d, 'Huntington', 'Jones Beach'); const before = await d.innerHTML('#out');
   await d.click('#out .shb rect >> nth=0'); await d.waitForTimeout(500);
-  assert.match(await d.textContent('#opts'), /avoiding/); assert.notEqual(await d.innerHTML('#out'), before);
+  assert.ok(await d.$('#via [data-unavoid]'), 'removed road can be put back'); assert.notEqual(await d.innerHTML('#out'), before);
 });
-await t('desktop: "by way of" chip reroutes', async () => {
+await t('desktop: modify route: × on each road, + adds a road', async () => {
   await trip(d, 'Huntington', 'Jones Beach');
-  assert.equal(await d.$eval('#optp', e => e.hidden), true, 'options start folded away');
+  assert.equal(await d.$eval('#optp', e => e.hidden), true, 'starts folded away');
+  assert.equal(await d.$eval('#out .sx', e => getComputedStyle(e).display), 'none', 'no × until modifying');
   await d.click('#optb'); assert.equal(await d.$eval('#optp', e => e.hidden), false);
-  const chips = await d.$$('#via .vb:not(.sel)'); assert.ok(chips.length > 0, 'alternatives offered');
-  const before = await d.innerHTML('#out'); await chips[0].click(); await d.waitForTimeout(500);
-  assert.notEqual(await d.innerHTML('#out'), before); assert.match(await d.textContent('#opts'), /by way of/);
-  assert.match(await d.textContent('#optb'), /\d/, 'toggle shows how many options are on');
+  assert.notEqual(await d.$eval('#out .sx', e => getComputedStyle(e).display), 'none', '× shown while modifying');
+  const adds = await d.$$('#via [data-via]'); assert.ok(adds.length > 0, 'roads offered to add');
+  const k = await adds[0].getAttribute('data-via');
+  const before = await d.innerHTML('#out'); await adds[0].click(); await d.waitForTimeout(500);
+  assert.notEqual(await d.innerHTML('#out'), before); assert.ok(await d.$(`#out .shb[data-avoid="${k}"]`), 'added road is on the trip');
+  assert.equal(await d.$eval('#optp', e => e.hidden), false, 'stays open while modifying');
+  await d.click(`#out .shb[data-avoid="${k}"] .sx`); await d.waitForTimeout(500);
+  assert.equal(await d.$(`#out .shb[data-avoid="${k}"]`), null, '× takes it off');
+  await d.click('#optb');
 });
 await t('desktop: typed intent "Syosset to Montauk via the LIE"', async () => {
   await d.fill('#from', 'Syosset to Montauk via the LIE'); await d.fill('#to', ''); await d.press('#from', 'Enter');
@@ -163,7 +169,7 @@ for (const [f, to] of [['Jones Beach', 'Riverhead'], ['314 3rd St, East Northpor
   });
 await t('phone: tapping a shield avoids that road', async () => {
   await trip(m, 'Huntington', 'Jones Beach'); await m.tap('#out .shb >> nth=0'); await m.waitForTimeout(500);
-  assert.match(await m.textContent('#opts'), /avoiding/);
+  assert.ok(await m.$('#via [data-unavoid]'), 'removed road can be put back');
 });
 
 await browser.close(); server.close();
