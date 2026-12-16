@@ -69,8 +69,8 @@ const BIG=40000;
 const water=`<rect x="${-BIG}" y="${-BIG}" width="${2*BIG}" height="${2*BIG}" fill="${SOUND}"/><rect x="${-BIG}" y="1060" width="${2*BIG}" height="${BIG}" fill="${OCEAN}"/>`;
 
 const svg=document.getElementById('map');
-svg.innerHTML=`<defs>${SYMS}${defs}<filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".35"/></filter></defs><style>${css}${palCSS}</style><g id="world">${water}<g id="art">${body}${inst}</g><g id="hits"></g><g id="route"></g><g id="pins"></g></g>`;
-const world=svg.querySelector('#world'),art=svg.querySelector('#art'),hits=svg.querySelector('#hits'),routeG=svg.querySelector('#route'),pinsG=svg.querySelector('#pins');
+svg.innerHTML=`<defs>${SYMS}${defs}<filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".35"/></filter></defs><style>${css}${palCSS}</style><g id="world">${water}<g id="art">${body}${inst}</g><g id="hits"></g><g id="route"></g><g id="pins"></g><g id="hov"></g></g>`;
+const world=svg.querySelector('#world'),art=svg.querySelector('#art'),hits=svg.querySelector('#hits'),routeG=svg.querySelector('#route'),pinsG=svg.querySelector('#pins'),hovG=svg.querySelector('#hov');
 
 /* ---------- geometry ---------- */
 const parseD=(d,ox,oy)=>{const n=d.match(/-?[\d.]+/g).map(Number),pts=[];for(let i=0;i<n.length;i+=2)pts.push([ox+n[i],oy+n[i+1]]);return pts};
@@ -250,13 +250,22 @@ function target(e){const under=document.elementsFromPoint(e.clientX,e.clientY);f
  const b=svg.getBoundingClientRect(),wx=(e.clientX-b.left-V.x)/V.k,wy=(e.clientY-b.top-V.y)/V.k;let best=null,bd=(e.pointerType==='touch'?22:12)/V.k;
  for(const m in MARK){if(!markEls[m])continue;const d=Math.hypot(MARK[m].x-wx,MARK[m].y-wy);if(d<bd){bd=d;best=markEls[m]}}
  return best||e.target.closest('.hit,.mk,.dest')}
-function hover(e){if(drag)return;const el=target(e);if(!el){tip.hidden=true;if(hoverR&&!state.spot){unspot()}hoverR=null;svg.style.cursor='';return}
+/* hovering something a click would add to the trip shows a faint pin where it would go (dark for the start, red for the end)
+   and says so; hovering a pin's × lifts it */
+let hovKey=null;
+function preview(el){let key=null,name=null,n=null;
+ if(el&&el.classList.contains('mk')){n=MARK[el.dataset.m];name=placeOf(n)}else if(el&&el.classList.contains('dest')){name=el.dataset.d;n=(DESTS[name]||[])[0]}
+ let which=null;if(name&&n){const f=fIn.value.trim(),t=tIn.value.trim();if(!same(f,name)&&!same(t,name))which=f?'to':'from'}
+ if(which)key=n.id+which;if(key===hovKey)return which;hovKey=key;
+ hovG.innerHTML=which?`<g class="hovp${which==='to'?' end':''}" data-x="${n.x}" data-y="${n.y}" transform="translate(${n.x} ${n.y}) scale(${1/V.k})"><circle r="15"/><circle r="15" class="ring"/></g>`:'';return which}
+function hover(e){if(drag)return;const el=target(e);const which=preview(el);if(!el){tip.hidden=true;if(hoverR&&!state.spot){unspot()}hoverR=null;svg.style.cursor='';return}
  svg.style.cursor='pointer';let label='';
  if(el.classList.contains('hit')){const k=el.dataset.r;label=`${ROADS[k].full}`;if(!state.route&&!state.spot&&hoverR!==k){spot(k,true)}hoverR=k}
  else if(el.classList.contains('mk')){const n=MARK[el.dataset.m];label=(n.names[0]?n.names[0]+' · ':'')+[...n.roads].map(r=>ROADS[r].short+(n.exits[r]?' '+n.exits[r]:'')).join(' × ')}
  else if(el.classList.contains('pinx'))label=el.getAttribute('aria-label');else label=el.dataset.d;
- tip.textContent=label;tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}
-svg.addEventListener('pointerleave',()=>{tip.hidden=true;if(!state.spot)unspot()});
+ const verb=which?(which==='from'?'start here':fIn.value.trim()&&tIn.value.trim()?'end here instead':'end here'):el.classList.contains('hit')?'about this road':'';
+ tip.innerHTML=(verb?`<span class="tv${which==='to'?' end':''}">${verb}</span>`:'')+esc(label);tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}
+svg.addEventListener('pointerleave',()=>{tip.hidden=true;preview(null);if(!state.spot)unspot()});
 function spot(k,soft){document.body.classList.add('spotting');setEx(new Set([k]));for(const r in roadEls)roadEls[r].classList.toggle('on',r===k);for(const m in markEls)markEls[m].classList.toggle('on',MARK[m].roads.has(k));document.body.dataset.spot=k}
 function unspot(){if(state.route)return;document.body.classList.remove('spotting');delete document.body.dataset.spot;for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
 
@@ -278,7 +287,7 @@ function closeCard(){card.hidden=true;if(state.spot&&!state.route){state.spot=nu
 function roadCard(k){const r=ROADS[k];const [a,b]=ends(k);const n=r.nodes.filter(o=>o.n.marker&&o.n.exits[k]).length;
  openCard(`<span class="ico">${shieldHTML(k,26)}</span><h2>${esc(r.full)}</h2><span class="meta">${TYPE[r.type]}${r.aka?' · '+esc(r.aka):''}</span>
  <div class="row">Runs ${esc(a)} to ${esc(b)} · ${r.type==='p'?'cars only, no trucks':'trucks allowed'}${n?` · ${n} numbered interchanges on the map`:''}<span class="acts"><button data-spot="${k}">${state.spot===k?'clear spotlight':'spotlight it'}</button></span></div>`)}
-function click(e){const el=target(e);if(!el){if(!card.hidden)closeCard();return}tip.hidden=true;
+function click(e){preview(null);const el=target(e);if(!el){if(!card.hidden)closeCard();return}tip.hidden=true;
  if(el.classList.contains('pinx')){unpick(el.dataset.end);return}
  if(el.classList.contains('dest'))pick(el.dataset.d);else if(el.classList.contains('mk'))pick(placeOf(MARK[el.dataset.m]));else roadCard(el.dataset.r)}
 svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.mk,.dest');if(el){e.preventDefault();pick(el.classList.contains('dest')?el.dataset.d:placeOf(MARK[el.dataset.m]))}}});
@@ -311,7 +320,7 @@ function unpick(which){runId++;(which==='from'?fIn:tIn).value='';clearRoute();st
 /* each end of the trip is a pin with an × in it: the start dark, the end red. Clicking the pin takes that end off.
    It keeps the same size on screen at any zoom. */
 const XPIN=(p,which)=>`<g class="pinx${which==='to'?' end':''}" data-end="${which}" data-x="${p[0]}" data-y="${p[1]}" transform="translate(${p[0]} ${p[1]}) scale(${1/V.k})" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><circle r="9"/><path d="M-3 -3L3 3M3 -3L-3 3"/></g>`;
-const sizeX=()=>pinsG.querySelectorAll('.pinx').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${1/V.k})`));
+const sizeX=()=>world.querySelectorAll('.pinx,.hovp').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${1/V.k})`));
 /* pins for ends chosen without a trip yet */
 function endPins(){pinsG.innerHTML='';for(const [i,which] of [[fIn,'from'],[tIn,'to']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
  pinsG.insertAdjacentHTML('beforeend',XPIN([n.x,n.y],which))}}

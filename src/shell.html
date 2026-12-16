@@ -128,6 +128,8 @@ text{pointer-events:none}
 .shn{font:700 11px var(--f);text-anchor:middle}
 .hit{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke;cursor:pointer}
 .mk,.dest{cursor:pointer;outline:none}
+.dest:hover rect{stroke:#fff;stroke-width:1.5}
+#hov{pointer-events:none}.hovp circle{fill:var(--ink);opacity:.12}.hovp.end circle{fill:#c8312b}.hovp circle.ring{fill:none;stroke:var(--ink);stroke-width:2.5;opacity:.9}.hovp.end circle.ring{stroke:#c8312b}
 .mk:focus-visible,.dest:focus-visible{filter:url(#lift)}
 .l-ex,.l-pl,.l-town,.l-wsm{transition:opacity .25s}
 body[data-z="0"] .l-ex,body[data-z="0"] .l-pl,body[data-z="0"] .l-town,body[data-z="0"] .l-wsm{opacity:0}
@@ -150,7 +152,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #zr{min-width:40px;text-align:center}
 .hint{position:absolute;left:clamp(12px,2.5vw,32px);bottom:20px;font:italic 400 13px var(--f);color:#e6f0f3;pointer-events:none;transition:opacity .6s}
 .hint.gone{opacity:0}
-#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:700 12px var(--f);padding:4px 7px;border-radius:3px;white-space:nowrap;z-index:9}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:700 12px var(--f);padding:4px 7px;border-radius:3px;white-space:nowrap;z-index:9}#tip .tv{display:block;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:1px}#tip .tv.end{color:#ff9d97;opacity:1}
 @media (max-width:860px){
  .ask input[type=text]{width:12ch}
 }
