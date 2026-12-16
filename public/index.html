@@ -181,8 +181,10 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .ask .clr{position:absolute;top:-10px;right:0;width:24px;height:24px;padding:0;margin:0;font:400 17px/1 var(--f);color:var(--wt);background:transparent;border:1.5px solid var(--wt);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .ask .clr:hover{color:var(--paper);background:var(--ink);border-color:var(--ink)}
 .ask .clr[hidden]{display:none}
+.rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
 @media (max-width:640px){
  .rail .kicker{font-size:18px}
+ #sound.lifted .rail .kicker{grid-column:1/-1;grid-row:1;text-align:center}#sound.lifted #zoom{grid-row:1}
  .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
  .ask .fld input[type=text]{width:100%;font-size:17px}
  .ask .fld input[type=text]::placeholder{font-size:17px}
@@ -399,8 +401,18 @@ let V={k:1,x:0,y:0};
 const W=()=>svg.clientWidth,H=()=>svg.clientHeight;
 function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);const k=V.k;
  document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%'}
-function fit(anim=true,box=LAND,pad=40){const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=(H()-box.h*k)/2-box.y*k;go({k,x,y},anim)}
-let raf=null;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+function fit(anim=true,box=LAND,pad=40){const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=(H()-box.h*k)/2-box.y*k;go({k,x,y},anim);headFit=true;headLater(anim?480:0)}
+/* centre the title and search boxes in the open water between the top of the page and the "Long Island Sound" label.
+   Measured only after the map is fitted, so panning never makes the header jump; dropped while a route or card is showing. */
+let headD=0,headT=0,headFit=false;function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform');
+ const busy=document.getElementById('out').innerHTML.trim()!==''||!document.getElementById('info').hidden;
+ const set=d=>{hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
+ if(busy){set(0);return}if(!headFit){set(headD);return}headFit=false;const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
+ const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));if(!lab)return;
+ const top=kk.getBoundingClientRect().top-ty(kk),bot=fm.getBoundingClientRect().bottom-ty(fm),L=lab.getBoundingClientRect().top;
+ headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
+function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
+let raf=null,animEnd=0;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;animEnd=t0+D;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
 function zoomAt(f,cx,cy,anim){const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
 function focus(x,y,k=1.6){go({k,x:W()/2-x*k,y:H()/2-y*k})}
 function focusBox(pts){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
@@ -722,6 +734,7 @@ document.querySelectorAll('[data-demo]').forEach(b=>{const go=()=>{const [f,t,tr
 if(innerWidth<=760)fit(false,{x:400,y:150,w:1150,h:900},10);else fit(false);
 state.alts=[];drawVia();
 new ResizeObserver(()=>{if(!state.route)fit(false)}).observe(svg);
+new MutationObserver(()=>{const busy=out.innerHTML.trim()!==''||!card.hidden;if(busy)centerHead();else headLater(0)}).observe(document.getElementById('sound'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 window.__LI={ROADS,NODES,route,DESTS,PL,stripCompass,stripMap,resolveAny,dbg:async v=>{const r=await resolveAny(v,false);return r&&{name:r.name,nodes:r.nodes,addr:r.addr&&{road:r.addr.road,d:r.addr.d}}}};
 })();
 </script>

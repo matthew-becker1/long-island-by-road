@@ -181,8 +181,10 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .ask .clr{position:absolute;top:-10px;right:0;width:24px;height:24px;padding:0;margin:0;font:400 17px/1 var(--f);color:var(--wt);background:transparent;border:1.5px solid var(--wt);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .ask .clr:hover{color:var(--paper);background:var(--ink);border-color:var(--ink)}
 .ask .clr[hidden]{display:none}
+.rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
 @media (max-width:640px){
  .rail .kicker{font-size:18px}
+ #sound.lifted .rail .kicker{grid-column:1/-1;grid-row:1;text-align:center}#sound.lifted #zoom{grid-row:1}
  .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
  .ask .fld input[type=text]{width:100%;font-size:17px}
  .ask .fld input[type=text]::placeholder{font-size:17px}
