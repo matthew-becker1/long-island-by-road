@@ -308,11 +308,13 @@ function pick(name){if(!name)return;closeCard();const f=fIn.value.trim(),t=tIn.v
 /* take one end off: the route goes, the other end stays pinned */
 function unpick(which){runId++;(which==='from'?fIn:tIn).value='';clearRoute();state.alts=[];out.innerHTML='';drawVia();dirty=true;showClr();endPins();fit()}
 /* the × beside a pin keeps the same size on screen at any zoom */
-const XPIN=(p,which)=>`<g class="pinx" data-end="${which}" data-x="${p[0]}" data-y="${p[1]}" transform="translate(${p[0]} ${p[1]}) scale(${1/V.k})" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><g transform="translate(13 -13)"><circle r="10"/><path d="M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5"/></g></g>`;
+/* each end of the trip is a pin with an × in it: the start dark, the end red. Clicking the pin takes that end off.
+   It keeps the same size on screen at any zoom. */
+const XPIN=(p,which)=>`<g class="pinx${which==='to'?' end':''}" data-end="${which}" data-x="${p[0]}" data-y="${p[1]}" transform="translate(${p[0]} ${p[1]}) scale(${1/V.k})" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><circle r="9"/><path d="M-3 -3L3 3M3 -3L-3 3"/></g>`;
 const sizeX=()=>pinsG.querySelectorAll('.pinx').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${1/V.k})`));
 /* pins for ends chosen without a trip yet */
-function endPins(){pinsG.innerHTML='';for(const [i,which,cls] of [[fIn,'from',''],[tIn,'to',' end']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
- pinsG.insertAdjacentHTML('beforeend',`<circle class="pin${cls}" cx="${n.x}" cy="${n.y}" r="9"/>`+XPIN([n.x,n.y],which))}}
+function endPins(){pinsG.innerHTML='';for(const [i,which] of [[fIn,'from'],[tIn,'to']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
+ pinsG.insertAdjacentHTML('beforeend',XPIN([n.x,n.y],which))}}
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
@@ -398,9 +400,8 @@ async function run(explicit){const id=++runId;dirty=false;
  const onIds=new Set();legs.forEach(L=>{onIds.add(L.a);onIds.add(L.b)});for(const m in markEls)markEls[m].classList.toggle('on',onIds.has(MARK[m].id));art.querySelectorAll('.dest').forEach(d=>d.classList.toggle('on',(DESTS[d.dataset.d]||[]).some(n=>onIds.has(n.id))));
  const a=NODES[startN],b=NODES[endN];const pa=A.addr?A.addr.pt:[a.x,a.y],pb=B.addr?B.addr.pt:[b.x,b.y];
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
- const you=(p,t,cls)=>`<g class="you ${cls}"><circle class="pin ${cls}" cx="${p[0]}" cy="${p[1]}" r="9"/></g>`;
 
- pinsG.innerHTML=stub(pa,a)+stub(pb,b)+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end')+XPIN(pa,'from')+XPIN(pb,'to');
+ pinsG.innerHTML=stub(pa,a)+stub(pb,b)+XPIN(pa,'from')+XPIN(pb,'to');
  fit()}
 
 /* ---------- the trip as a strip map: the map's own lines, exits and interchange symbols, laid out horizontally ---------- */
