@@ -98,7 +98,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .optb:hover,.optb[aria-expanded=true]{color:var(--ink)}
 .optb::after{content:'';margin-left:3px;width:4px;height:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
 .optb[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
-#opts .optp{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 18px;margin:6px auto 0;padding:10px 16px;max-width:100%;box-sizing:border-box;background:rgba(245,241,232,.38);border:1px solid rgba(63,106,122,.14);border-radius:10px}
+.mbox{display:flex;flex-direction:column;align-items:center;max-width:100%;box-sizing:border-box;background:rgba(245,241,232,.38);border:1px solid rgba(63,106,122,.14);border-radius:10px;padding:2px 12px;transition:background .15s,border-color .15s}
+.mbox:hover,.mbox:has(.optb[aria-expanded=true]){background:rgba(245,241,232,.5);border-color:rgba(63,106,122,.22)}
+.mbox .optb{padding:7px 4px;align-self:stretch;justify-content:center}
+#opts .optp{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 18px;margin:2px 0 0;padding:10px 4px 12px;border-top:1px solid rgba(63,106,122,.14);animation:mopen .18s ease}
+@keyframes mopen{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 #opts .optp #via{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}
 .optp .vb{position:relative;display:inline-flex;align-items:center;padding:4px 7px 2px 2px;border-radius:5px;transition:transform .12s ease}
 .optp .vb:hover{transform:translateY(-1px)}.optp .vb.off svg{opacity:.4;filter:grayscale(1)}
@@ -184,7 +188,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
  .ask .go{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
  #out{margin-top:12px;max-height:46vh;overflow-y:auto}
  .stripw{overflow:visible}
- #opts.opts{align-items:flex-start}#opts .optp{margin-left:0;justify-content:flex-start}
+ #opts.opts{align-items:flex-start}.mbox{align-items:flex-start}#opts .optp{justify-content:flex-start}
 }
 #stage{position:relative}#credit{position:absolute;right:10px;bottom:6px;z-index:2;margin:0;font:italic 400 10.5px var(--f);color:#dfe9ec;pointer-events:auto}#credit a{color:inherit}#credit[hidden]{display:none}
 /* ---- header type + search fields: a title block, with each field captioned underneath like a printed form ---- */
@@ -224,7 +228,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
   <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button id="go" class="go" type="submit" aria-label="Show the way"><span class="ga" aria-hidden="true">→</span><span class="gx" aria-hidden="true">×</span></button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div></div>
+ <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><div class="mbox"><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div></div></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
