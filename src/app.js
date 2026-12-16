@@ -69,8 +69,8 @@ const BIG=40000;
 const water=`<rect x="${-BIG}" y="${-BIG}" width="${2*BIG}" height="${2*BIG}" fill="${SOUND}"/><rect x="${-BIG}" y="1060" width="${2*BIG}" height="${BIG}" fill="${OCEAN}"/>`;
 
 const svg=document.getElementById('map');
-svg.innerHTML=`<defs>${SYMS}${defs}<filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".35"/></filter></defs><style>${css}${palCSS}</style><g id="world">${water}<g id="art">${body}${inst}</g><g id="hits"></g><g id="route"></g><g id="pins"></g></g>`;
-const world=svg.querySelector('#world'),art=svg.querySelector('#art'),hits=svg.querySelector('#hits'),routeG=svg.querySelector('#route'),pinsG=svg.querySelector('#pins');
+svg.innerHTML=`<defs>${SYMS}${defs}<filter id="lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-opacity=".35"/></filter></defs><style>${css}${palCSS}</style><g id="world">${water}<g id="art">${body}${inst}</g><g id="hits"></g><g id="route"></g><g id="pins"></g><g id="hov"></g></g>`;
+const world=svg.querySelector('#world'),art=svg.querySelector('#art'),hits=svg.querySelector('#hits'),routeG=svg.querySelector('#route'),pinsG=svg.querySelector('#pins'),hovG=svg.querySelector('#hov');
 
 /* ---------- geometry ---------- */
 const parseD=(d,ox,oy)=>{const n=d.match(/-?[\d.]+/g).map(Number),pts=[];for(let i=0;i<n.length;i+=2)pts.push([ox+n[i],oy+n[i+1]]);return pts};
@@ -190,7 +190,7 @@ let V={k:1,x:0,y:0};
 // true while the view is the automatic whole-island fit; panning or zooming by hand turns it off until the next fit
 let autoFit=true;
 const W=()=>svg.clientWidth,H=()=>svg.clientHeight;
-function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);const k=V.k;
+function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);sizeX();const k=V.k;
  document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%';if(!autoFit)headTop()}
 // Whole island, edge to edge. On a narrow screen the margins shrink and the island sits high, so the spare height
 // goes to the ocean below instead of a band of empty Sound above.
@@ -244,13 +244,28 @@ const markEls={};art.querySelectorAll('.mk').forEach(g=>{markEls[g.dataset.m]=g;
 
 /* ---------- tooltip + spotlight ---------- */
 const tip=document.getElementById('tip');let hoverR=null;
-function hover(e){if(drag)return;const el=e.target.closest('.hit,.mk,.dest');if(!el){tip.hidden=true;if(hoverR&&!state.spot){unspot()}hoverR=null;svg.style.cursor='';return}
+/* what a pointer is on. Interchange symbols are small and sit on the roads' own (wider) hit lines,
+   so the nearest one within a fingertip wins over the road under it. */
+function target(e){const under=document.elementsFromPoint(e.clientX,e.clientY);for(const x of under){const d=x.closest&&x.closest('.pinx');if(d)return d}for(const x of under){const d=x.closest&&x.closest('.dest');if(d)return d}
+ const b=svg.getBoundingClientRect(),wx=(e.clientX-b.left-V.x)/V.k,wy=(e.clientY-b.top-V.y)/V.k;let best=null,bd=(e.pointerType==='touch'?22:12)/V.k;
+ for(const m in MARK){if(!markEls[m])continue;const d=Math.hypot(MARK[m].x-wx,MARK[m].y-wy);if(d<bd){bd=d;best=markEls[m]}}
+ return best||e.target.closest('.hit,.mk,.dest')}
+/* hovering something a click would add to the trip shows a faint pin where it would go (dark for the start, red for the end)
+   and says so; hovering a pin's × lifts it */
+let hovKey=null;
+function preview(el){let key=null,name=null,n=null;
+ if(el&&el.classList.contains('mk')){n=MARK[el.dataset.m];name=placeOf(n)}else if(el&&el.classList.contains('dest')){name=el.dataset.d;n=(DESTS[name]||[])[0]}
+ let which=null;if(name&&n){const f=fIn.value.trim(),t=tIn.value.trim();if(!same(f,name)&&!same(t,name))which=f?'to':'from'}
+ if(which)key=n.id+which;if(key===hovKey)return which;hovKey=key;
+ hovG.innerHTML=which?endMark([n.x,n.y],n.id,which,'hovp'):'';return which}
+function hover(e){if(drag)return;const el=target(e);const which=preview(el);if(!el){tip.hidden=true;if(hoverR&&!state.spot){unspot()}hoverR=null;svg.style.cursor='';return}
  svg.style.cursor='pointer';let label='';
  if(el.classList.contains('hit')){const k=el.dataset.r;label=`${ROADS[k].full}`;if(!state.route&&!state.spot&&hoverR!==k){spot(k,true)}hoverR=k}
  else if(el.classList.contains('mk')){const n=MARK[el.dataset.m];label=(n.names[0]?n.names[0]+' · ':'')+[...n.roads].map(r=>ROADS[r].short+(n.exits[r]?' '+n.exits[r]:'')).join(' × ')}
- else label=el.dataset.d;
- tip.textContent=label;tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}
-svg.addEventListener('pointerleave',()=>{tip.hidden=true;if(!state.spot)unspot()});
+ else if(el.classList.contains('pinx'))label=el.getAttribute('aria-label');else label=el.dataset.d;
+ const verb=which?(which==='from'?'start here':fIn.value.trim()&&tIn.value.trim()?'end here instead':'end here'):el.classList.contains('hit')?'about this road':'';
+ tip.innerHTML=(verb?`<span class="tv${which==='to'?' end':''}">${verb}</span>`:'')+esc(label);tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}
+svg.addEventListener('pointerleave',()=>{tip.hidden=true;preview(null);if(!state.spot)unspot()});
 function spot(k,soft){document.body.classList.add('spotting');setEx(new Set([k]));for(const r in roadEls)roadEls[r].classList.toggle('on',r===k);for(const m in markEls)markEls[m].classList.toggle('on',MARK[m].roads.has(k));document.body.dataset.spot=k}
 function unspot(){if(state.route)return;document.body.classList.remove('spotting');delete document.body.dataset.spot;for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
 
@@ -272,14 +287,10 @@ function closeCard(){card.hidden=true;if(state.spot&&!state.route){state.spot=nu
 function roadCard(k){const r=ROADS[k];const [a,b]=ends(k);const n=r.nodes.filter(o=>o.n.marker&&o.n.exits[k]).length;
  openCard(`<span class="ico">${shieldHTML(k,26)}</span><h2>${esc(r.full)}</h2><span class="meta">${TYPE[r.type]}${r.aka?' · '+esc(r.aka):''}</span>
  <div class="row">Runs ${esc(a)} to ${esc(b)} · ${r.type==='p'?'cars only, no trucks':'trucks allowed'}${n?` · ${n} numbered interchanges on the map`:''}<span class="acts"><button data-spot="${k}">${state.spot===k?'clear spotlight':'spotlight it'}</button></span></div>`)}
-function nodeCard(n){const name=n.names[0]||'Interchange';const rows=[...n.roads].map(r=>`<li><span class="sw" style="background:${ROADS[r].color}"></span>${esc(ROADS[r].full)}${n.exits[r]?` <b>Exit ${esc(n.exits[r])}</b>`:''}</li>`).join('');
- const sit={A:'Both roads number this exit.',B:'Only the crossing road numbers it.',C:'An exit on the east–west road.',D:'The roads meet; no exit numbers.'}[n.sit]||'';
- openCard(`<span class="ico">${miniMark(n.id,28)}</span><h2>${esc(name)}</h2><span class="meta">${sit}</span><div class="row"><ul class="rl">${rows}</ul><span class="acts"><button data-from="${esc(name)}">from here</button><button data-to="${esc(name)}">to here</button></span></div>`)}
-function destCard(name){const ns=DESTS[name];const roads=new Set();ns.forEach(n=>n.roads.forEach(r=>roads.add(r)));
- openCard(`<h2>${esc(name)}</h2><span class="meta">${name==='New York'?'where the island’s roads head into the city':'end of the line'}</span><div class="row"><ul class="rl">${[...roads].map(r=>`<li><span class="sw" style="background:${ROADS[r].color}"></span>${esc(ROADS[r].full)}</li>`).join('')}</ul><span class="acts"><button data-from="${esc(name)}">from here</button><button data-to="${esc(name)}">to here</button></span></div>`)}
-function click(e){const el=e.target.closest('.hit,.mk,.dest');if(!el){if(!card.hidden)closeCard();return}tip.hidden=true;
- if(el.classList.contains('dest'))destCard(el.dataset.d);else if(el.classList.contains('mk'))nodeCard(MARK[el.dataset.m]);else roadCard(el.dataset.r)}
-svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.mk,.dest');if(el){e.preventDefault();el.classList.contains('dest')?destCard(el.dataset.d):nodeCard(MARK[el.dataset.m])}}});
+function click(e){preview(null);const el=target(e);if(!el){if(!card.hidden)closeCard();return}tip.hidden=true;
+ if(el.classList.contains('pinx')){unpick(el.dataset.end);return}
+ if(el.classList.contains('dest'))pick(el.dataset.d);else if(el.classList.contains('mk'))pick(placeOf(MARK[el.dataset.m]));else roadCard(el.dataset.r)}
+svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.mk,.dest');if(el){e.preventDefault();pick(el.classList.contains('dest')?el.dataset.d:placeOf(MARK[el.dataset.m]))}}});
 
 /* ---------- searchable places ---------- */
 const PL=new Map();const addPl=(name,nodes,kind)=>{const p=PL.get(name)||{name,nodes:[],kind};for(const n of nodes)if(!p.nodes.includes(n.id))p.nodes.push(n.id);PL.set(name,p)};
@@ -293,10 +304,44 @@ function find(q){q=q.trim().toLowerCase();if(!q)return null;for(const [k,p] of P
   for(const n of NODES)if(n.exits[key]===num)return {p:{name:`${ROADS[key].short} exit ${num}`,nodes:[n.id]}};const f=(FAINT[key]||[]).find(e=>e.n===num);if(f){const r=ROADS[key];const pt=sub(r,f.t,f.t)[0];return {pt,label:`${ROADS[key].full} exit ${num}`}}}
  for(const [k,p] of PL)if(k.toLowerCase().startsWith(q))return {p};for(const [k,p] of PL)if(k.toLowerCase().includes(q))return {p};for(const k in ROADS)if(ROADS[k].full.toLowerCase().includes(q))return {r:k};return null}
 
+/* ---------- building a trip by clicking the map ----------
+   Clicking an exit, interchange or destination tag fills From, then To (the trip is drawn), then replaces To.
+   Each end gets an × on the map that takes it off again. */
+const placeOf=n=>{if(!n)return null;const own=k=>PL.has(k)&&PL.get(k).nodes.includes(n.id);if(n.names[0]&&own(n.names[0]))return n.names[0];
+ for(const [k,p] of PL)if(p.nodes.length===1&&p.nodes[0]===n.id)return k;for(const [k,p] of PL)if(p.nodes.includes(n.id))return k;return null};
+const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+function pick(name){if(!name)return;closeCard();const f=fIn.value.trim(),t=tIn.value.trim();
+ if(same(f,name)||same(t,name))return;
+ if(!f)fIn.value=name;else tIn.value=name;
+ if(fIn.value.trim()&&tIn.value.trim())run(true);else{dirty=true;showClr();endPins()}}
+/* take one end off: the route goes, the other end stays pinned */
+function unpick(which){runId++;(which==='from'?fIn:tIn).value='';clearRoute();state.alts=[];out.innerHTML='';drawVia();dirty=true;showClr();endPins();fit()}
+/* the × beside a pin keeps the same size on screen at any zoom */
+/* each end of the trip is a pin with an × in it: the start dark, the end red. Clicking the pin takes that end off.
+   It keeps the same size on screen at any zoom. */
+/* the outline drawn around an end: it hugs the interchange symbol (or a small dot where there is none),
+   so exit numbers and names under it stay readable */
+const markBox=(p,id)=>{const n=id!=null?NODES[id]:null;const b=n&&n.marker&&MARKPRIM[n.marker]?primBox(MARKPRIM[n.marker]):null;return b||[p[0]-5,p[1]-5,10,10]};
+function endMark(p,id,which,cls){const [x,y,w,h]=markBox(p,id),pd=5,dot=!(id!=null&&NODES[id].marker);
+ return `<g class="${cls}${which==='to'?' end':''}">${dot?`<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="5"/>`:''}<rect class="ol" x="${x-pd}" y="${y-pd}" width="${w+pd*2}" height="${h+pd*2}" rx="${Math.min(w,h)/2+pd}" vector-effect="non-scaling-stroke"/></g>`}
+/* each end of the trip: an outline (dark for the start, red for the end) and a small × just off its top right corner
+   that takes that end off. The × keeps the same size on screen at any zoom. */
+function XPIN(p,which,id){const [x,y,w,h]=markBox(p,id),pd=5;const b=[x-pd,y-pd,x+w+pd,y+h+pd];
+ return endMark(p,id,which,'endm')+`<g class="pinx${which==='to'?' end':''}" data-end="${which}" data-b="${b.join(',')}" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><circle r="7.5"/><path d="M-2.6 -2.6L2.6 2.6M2.6 -2.6L-2.6 2.6"/></g>`}
+/* the × sits just off a corner of its outline, on whichever corner covers no label, number or symbol at this zoom */
+let BOXES=null;const boxes=()=>BOXES||(BOXES=[...art.querySelectorAll('text,.sh,.mk,.dest')].map(e=>{try{const b=e.getBBox();return b.width?[b.x,b.y,b.x+b.width,b.y+b.height]:null}catch(_){return null}}).filter(Boolean));
+function sizeX(){const sc=NARROW.matches&&V.k<0.4?0.75:1,k=V.k/sc,r=10/k;for(const g of world.querySelectorAll('.pinx')){const [x0,y0,x1,y1]=g.dataset.b.split(',').map(Number);
+ const C=[[x1+r*.75,y0-r*.75],[x0-r*.75,y0-r*.75],[x1+r*.75,y1+r*.75],[x0-r*.75,y1+r*.75]];
+ const hit=([cx,cy])=>boxes().some(([a,b,c,d])=>cx+r>a&&cx-r<c&&cy+r>b&&cy-r<d&&!(a>=x0-1&&c<=x1+1&&b>=y0-1&&d<=y1+1));
+ const [cx,cy]=C.find(c=>!hit(c))||C[0];g.setAttribute('transform',`translate(${cx} ${cy}) scale(${1/k})`)}}
+/* pins for ends chosen without a trip yet */
+function endPins(){pinsG.innerHTML='';for(const [i,which] of [[fIn,'from'],[tIn,'to']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
+ pinsG.insertAdjacentHTML('beforeend',XPIN([n.x,n.y],which,n.id))}sizeX()}
+
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
 function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();dirty=true;showClr();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
-document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];run()};
+document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];if(fIn.value.trim()&&tIn.value.trim())run();else endPins()};
 /* the → search button turns into a × once a trip is showing; editing either box turns it back */
 const goB=document.getElementById('go');let dirty=false,xDown=false;
 const showClr=()=>{const x=!dirty&&(!!state.route||out.innerHTML.trim()!=='');goB.classList.toggle('x',x);goB.type=x?'button':'submit';goB.setAttribute('aria-label',x?'Clear both boxes and reset the map':'Show the way');goB.title=x?'Clear':''};
@@ -304,7 +349,7 @@ function resetAll(){runId++;state.optOpen=false;fIn.value='';tIn.value='';pref.v
 /* a blur-triggered search can flip the button mid-click; that same click must not clear */
 goB.addEventListener('pointerdown',()=>{xDown=goB.classList.contains('x')});
 goB.addEventListener('click',e=>{if(goB.classList.contains('x')){e.preventDefault();if(xDown||e.detail===0)resetAll()}xDown=false});
-[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr()}));
+[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr();if(!state.route)endPins()}));
 new MutationObserver(showClr).observe(out,{childList:true});
 document.getElementById('rform').onsubmit=e=>{e.preventDefault();run(true)};trk.onchange=()=>run();
 [fIn,tIn].forEach(i=>i.addEventListener('change',()=>{if(exact(i.value))run()}));
@@ -377,8 +422,8 @@ async function run(explicit){const id=++runId;dirty=false;
  const onIds=new Set();legs.forEach(L=>{onIds.add(L.a);onIds.add(L.b)});for(const m in markEls)markEls[m].classList.toggle('on',onIds.has(MARK[m].id));art.querySelectorAll('.dest').forEach(d=>d.classList.toggle('on',(DESTS[d.dataset.d]||[]).some(n=>onIds.has(n.id))));
  const a=NODES[startN],b=NODES[endN];const pa=A.addr?A.addr.pt:[a.x,a.y],pb=B.addr?B.addr.pt:[b.x,b.y];
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
- const you=(p,t,cls)=>`<g class="you ${cls}"><circle class="pin ${cls}" cx="${p[0]}" cy="${p[1]}" r="9"/></g>`;
- pinsG.innerHTML=stub(pa,a)+stub(pb,b)+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end');
+
+ pinsG.innerHTML=stub(pa,a)+stub(pb,b)+XPIN(pa,'from',A.addr?null:startN)+XPIN(pb,'to',B.addr?null:endN);sizeX();
  fit()}
 
 /* ---------- the trip as a strip map: the map's own lines, exits and interchange symbols, laid out horizontally ---------- */

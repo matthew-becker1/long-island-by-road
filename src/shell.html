@@ -128,6 +128,8 @@ text{pointer-events:none}
 .shn{font:700 11px var(--f);text-anchor:middle}
 .hit{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke;cursor:pointer}
 .mk,.dest{cursor:pointer;outline:none}
+.dest:hover rect{stroke:#fff;stroke-width:1.5}
+#hov{pointer-events:none}
 .mk:focus-visible,.dest:focus-visible{filter:url(#lift)}
 .l-ex,.l-pl,.l-town,.l-wsm{transition:opacity .25s}
 body[data-z="0"] .l-ex,body[data-z="0"] .l-pl,body[data-z="0"] .l-town,body[data-z="0"] .l-wsm{opacity:0}
@@ -137,7 +139,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #route .rcase{stroke:var(--ink);stroke-width:14}
 #route .mkc{pointer-events:none}
 #route .car{fill:#fff;stroke:var(--ink);stroke-width:2.5}
-.pin{fill:var(--ink);stroke:#fff;stroke-width:3}.pin.end{fill:#c8312b}
+.pin{fill:var(--ink);stroke:#fff;stroke-width:3}.pin.end{fill:#c8312b}.pinx{cursor:pointer}.pinx circle{fill:var(--ink);stroke:#fff;stroke-width:2;transition:r .12s}.pinx.end circle{fill:#c8312b}.pinx path{stroke:#fff;stroke-width:1.6;stroke-linecap:round}.pinx:hover circle{r:9.5}.endm,.hovp{pointer-events:none}.endm .ol,.hovp .ol{fill:none;stroke:var(--ink);stroke-width:2.5}.endm.end .ol,.hovp.end .ol{stroke:#c8312b}.endm .dot{fill:var(--ink);stroke:#fff;stroke-width:2}.endm.end .dot{fill:#c8312b}.hovp{opacity:.55}.hovp .dot{fill:none}
 .stub{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:3 4;stroke-linecap:round}
 .youl{font:700 12px var(--f);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:4px}
 .ping{fill:none;stroke:#c8312b;stroke-width:3;animation:ping 1.1s ease-out 2}
@@ -150,7 +152,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #zr{min-width:40px;text-align:center}
 .hint{position:absolute;left:clamp(12px,2.5vw,32px);bottom:20px;font:italic 400 13px var(--f);color:#e6f0f3;pointer-events:none;transition:opacity .6s}
 .hint.gone{opacity:0}
-#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:700 12px var(--f);padding:4px 7px;border-radius:3px;white-space:nowrap;z-index:9}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font:700 12px var(--f);padding:4px 7px;border-radius:3px;white-space:nowrap;z-index:9}#tip .tv{display:block;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.7;margin-bottom:1px}#tip .tv.end{color:#ff9d97;opacity:1}
 @media (max-width:860px){
  .ask input[type=text]{width:12ch}
 }
