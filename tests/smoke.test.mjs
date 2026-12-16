@@ -56,7 +56,7 @@ async function trip(page, from, to) {
 const d = await open({ width: 1440, height: 900 });
 await t('desktop: loads with no errors, map fitted, options hidden', async () => {
   assert.deepEqual(d.errors, []);
-  assert.equal(await d.title(), 'Long Island, by road');
+  assert.equal(await d.title(), 'Long Island Road Diagram');
   assert.notEqual(await d.textContent('#zr'), '100%');
   assert.equal(await d.$eval('#opts', e => e.hidden), true);
   await d.screenshot({ path: shot('desktop-load.png') });
@@ -102,7 +102,8 @@ await t('desktop: geocoder outage says so, without breaking the page', async () 
 await t('desktop: swap and clear', async () => {
   await trip(d, 'Huntington', 'Jones Beach'); await d.click('#swap');
   assert.equal(await d.inputValue('#from'), 'Jones Beach'); assert.equal(await d.inputValue('#to'), 'Huntington');
-  await d.click('#clear'); await d.waitForTimeout(300);
+  assert.equal(await d.$eval('#go', e => e.classList.contains('x')), true);
+  await d.click('#go'); await d.waitForTimeout(300);
   assert.equal(await d.inputValue('#from'), ''); assert.equal(await d.$eval('#opts', e => e.hidden), true);
   assert.equal(await d.textContent('#sum'), '');
 });

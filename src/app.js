@@ -193,8 +193,18 @@ function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(
 // Whole island, edge to edge. On a narrow screen the margins shrink and the island sits high, so the spare height
 // goes to the ocean below instead of a band of empty Sound above.
 function fit(anim=true,box=LAND,pad){autoFit=true;const narrow=NARROW.matches;if(pad==null)pad=narrow?Math.max(8,W()*0.02):40;
- const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim)}
-let raf=null;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
+ const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim);headFit=true;headLater(anim?480:0)}
+/* centre the title and search boxes in the open water between the top of the page and the "Long Island Sound" label.
+   Measured only after the map is fitted, so panning never makes the header jump; dropped while a route or card is showing. */
+let headD=0,headT=0,headFit=false;function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform');
+ const busy=document.getElementById('out').innerHTML.trim()!==''||!document.getElementById('info').hidden;
+ const set=d=>{hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
+ if(busy){set(0);return}if(!headFit){set(headD);return}headFit=false;const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
+ const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));if(!lab)return;
+ const top=kk.getBoundingClientRect().top-ty(kk),bot=fm.getBoundingClientRect().bottom-ty(fm),L=lab.getBoundingClientRect().top;
+ headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
+function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
+let raf=null,animEnd=0;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;animEnd=t0+D;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
 function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
 function focus(x,y,k=1.6){autoFit=false;go({k,x:W()/2-x*k,y:H()/2-y*k})}
 function focusBox(pts){autoFit=false;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
@@ -272,9 +282,17 @@ function flash(pt){pinsG.innerHTML=`<circle class="ping" cx="${pt[0]}" cy="${pt[
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
-function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
+function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();dirty=true;showClr();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
 document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];run()};
-document.getElementById('clear').onclick=()=>{fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();clearRoute();state.alts=[];out.innerHTML='';drawVia();closeCard()};
+/* the → search button turns into a × once a trip is showing; editing either box turns it back */
+const goB=document.getElementById('go');let dirty=false,xDown=false;
+const showClr=()=>{const x=!dirty&&(!!state.route||out.innerHTML.trim()!=='');goB.classList.toggle('x',x);goB.type=x?'button':'submit';goB.setAttribute('aria-label',x?'Clear both boxes and reset the map':'Show the way');goB.title=x?'Clear':''};
+function resetAll(){runId++;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
+/* a blur-triggered search can flip the button mid-click; that same click must not clear */
+goB.addEventListener('pointerdown',()=>{xDown=goB.classList.contains('x')});
+goB.addEventListener('click',e=>{if(goB.classList.contains('x')){e.preventDefault();if(xDown||e.detail===0)resetAll()}xDown=false});
+[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr()}));
+new MutationObserver(showClr).observe(out,{childList:true});
 document.getElementById('rform').onsubmit=e=>{e.preventDefault();run(true)};trk.onchange=()=>run();
 [fIn,tIn].forEach(i=>i.addEventListener('change',()=>{if(exact(i.value))run()}));
 setTimeout(()=>document.querySelector('.hint')?.classList.add('gone'),8000);
@@ -307,7 +325,7 @@ let runId=0;const pref={via:null,avoid:new Set()};
 const roadOf=s=>{const f=find(s.replace(/^the\s+/i,''));return f&&f.r?f.r:null};
 function intent(v){let via=null,avoid=[];v=v.replace(/\s+(?:instead of|not|avoid(?:ing)?|skip(?:ping)?)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:via|using|taking|take)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)avoid.push(k);return ''});
  v=v.replace(/\s+(?:via|using|taking|take|by way of)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:instead of|not|avoid)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)via=k;return ''});return {v:v.trim(),via,avoid}}
-async function run(explicit){const id=++runId;
+async function run(explicit){const id=++runId;dirty=false;
  if(!tIn.value.trim()&&/\s+to\s+/i.test(fIn.value)){const [x,...y]=fIn.value.split(/\s+to\s+/i);fIn.value=x;tIn.value=y.join(' to ')}
  const I1=intent(fIn.value),I2=intent(tIn.value);const tk=I1.v.toLowerCase()+'|'+I2.v.toLowerCase();if(state.trip&&tk!==state.trip&&tk.split('|').sort().join('|')!==state.trip.split('|').sort().join('|')){pref.via=null;pref.avoid.clear()}state.trip=tk;if(I1.via||I2.via){pref.via=I1.via||I2.via}for(const k of [...I1.avoid,...I2.avoid])pref.avoid.add(k);
  if(I1.v!==fIn.value.trim())fIn.value=I1.v;if(I2.v!==tIn.value.trim())tIn.value=I2.v;drawVia();
@@ -521,5 +539,6 @@ document.querySelectorAll('[data-demo]').forEach(b=>{const go=()=>{const [f,t,tr
 fit(false);
 state.alts=[];drawVia();
 new ResizeObserver(()=>{if(autoFit)fit(false)}).observe(svg);
+new MutationObserver(()=>{const busy=out.innerHTML.trim()!==''||!card.hidden;if(busy)centerHead();else headLater(0)}).observe(document.getElementById('sound'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 window.__LI={ROADS,NODES,route,DESTS,PL,stripCompass,stripMap,resolveAny,dbg:async v=>{const r=await resolveAny(v,false);return r&&{name:r.name,nodes:r.nodes,addr:r.addr&&{road:r.addr.road,d:r.addr.d}}}};
 })();

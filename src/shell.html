@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Long Island, by road</title>
+<title>Long Island Road Diagram</title>
 <meta name="description" content="A diagram of Long Island’s highways, drawn like a subway map. Pick where you’re going and it shows the main roads to take.">
 <meta name="theme-color" content="#b3d2db">
-<meta property="og:title" content="Long Island, by road">
+<meta property="og:title" content="Long Island Road Diagram">
 <meta property="og:description" content="Long Island’s highways as a diagram. Pick where you’re going; get the main roads to take.">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
@@ -167,20 +167,49 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
  .opts{justify-content:flex-start;text-align:left;gap:8px 18px}
 }
 #stage{position:relative}#credit{position:absolute;right:10px;bottom:6px;z-index:2;margin:0;font:italic 400 10.5px var(--f);color:#dfe9ec;pointer-events:auto}#credit a{color:inherit}#credit[hidden]{display:none}
+/* ---- header type + search fields: a title block, with each field captioned underneath like a printed form ---- */
+.rail{margin:0 0 12px;display:block}
+.rail .kicker,#sound .rail .kicker{text-align:center}
+#zoom,#stage #zoom{position:absolute;right:16px;bottom:28px;top:auto;z-index:3;display:flex;align-items:center;gap:0;padding:2px 4px;background:var(--paper);border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.18);font:italic 400 12px var(--f);color:var(--wt)}
+#zoom button{width:30px;height:30px;font:400 18px/1 var(--f)}
+.rail .kicker{font:700 22px/1.1 var(--f);letter-spacing:-.01em;color:var(--ink);font-style:normal}
+.ask{gap:14px;align-items:flex-start;position:relative;width:fit-content;margin:0 auto}
+.fld{display:flex;flex-direction:column;align-items:stretch}
+.ask .fld input[type=text]{font:700 18px/1.25 var(--f);width:20ch;padding:4px 2px 6px;text-align:center;border-bottom:2px solid var(--ink)}
+.ask .fld input[type=text]::placeholder{font:italic 400 18px/1.25 var(--f);color:#6f8f9a}
+.ask .fld input:focus{border-bottom-color:#c8312b}
+.fld label{order:2;margin-top:5px;padding-left:2px;font:700 10.5px/1 var(--f);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--wt);text-align:center}
+.fld:focus-within label{color:var(--ink)}
+.ask .swap,.ask .go{margin-top:4px}
+.ask .swap{font-size:17px;height:30px}
+.go{position:relative;overflow:hidden}
+.go span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transition:transform .3s ease,opacity .2s ease}
+.go .gx{font:400 20px/1 var(--f);opacity:0;transform:rotate(-90deg) scale(.6)}
+.go.x .ga{opacity:0;transform:rotate(90deg) scale(.6)}
+.go.x .gx{opacity:1;transform:none}
+.go.x{background:var(--ink)}
+.rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
+@media (max-width:960px){
+ .rail .kicker{font-size:18px}
+ .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
+ .ask .fld input[type=text]{width:100%;font-size:17px}
+ .ask .fld input[type=text]::placeholder{font-size:17px}
+}
 </style>
 </head>
 <body data-z="2">
 <header id="sound">
- <div class="rail"><p class="kicker">Long Island, by road</p><div id="zoom"><button id="zout" type="button" aria-label="Zoom out">−</button><span id="zr">100%</span><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zfit" type="button" aria-label="Fit the island">⤢</button></div></div>
+ <div class="rail"><h1 class="kicker">Long Island Road Diagram</h1></div>
  <form id="rform" class="ask" autocomplete="off">
-  <label for="from">From</label> <input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><label for="to">to</label> <input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><button class="go" type="submit" aria-label="Show the way">→</button>
+  <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button id="go" class="go" type="submit" aria-label="Show the way"><span class="ga" aria-hidden="true">→</span><span class="gx" aria-hidden="true">×</span></button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label><button id="clear" class="lite" type="button">clear</button></div>
+ <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
 <main id="stage">
+ <div id="zoom"><button id="zout" type="button" aria-label="Zoom out">−</button><span id="zr">100%</span><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zfit" type="button" aria-label="Fit the island">⤢</button></div>
  <p id="credit" hidden>Address lookup © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
  <svg id="map" role="img" aria-label="Diagram of Long Island's highways, from Queens to the East End"></svg>
 </main>
