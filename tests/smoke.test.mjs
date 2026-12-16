@@ -56,7 +56,7 @@ async function trip(page, from, to) {
 const d = await open({ width: 1440, height: 900 });
 await t('desktop: loads with no errors, map fitted, options hidden', async () => {
   assert.deepEqual(d.errors, []);
-  assert.equal(await d.title(), 'Long Island, by road');
+  assert.equal(await d.title(), 'Long Island Road Diagram');
   assert.notEqual(await d.textContent('#zr'), '100%');
   assert.equal(await d.$eval('#opts', e => e.hidden), true);
   await d.screenshot({ path: shot('desktop-load.png') });
