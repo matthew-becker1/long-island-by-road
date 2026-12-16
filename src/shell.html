@@ -213,6 +213,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .go.x .gx{opacity:1;transform:none}
 .go.x{background:var(--ink)}
 .rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
+#out,#opts{transform:translateY(var(--od,0px));transition:transform .35s ease}
 @media (max-width:960px){
  .rail .kicker{font-size:18px}
  .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
@@ -228,7 +229,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
   <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button id="go" class="go" type="submit" aria-label="Show the way"><span class="ga" aria-hidden="true">→</span><span class="gx" aria-hidden="true">×</span></button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><div class="mbox"><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div></div></div>
+ <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><div class="mbox"><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><input id="truck" type="checkbox" hidden></div></div></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
