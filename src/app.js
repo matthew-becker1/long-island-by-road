@@ -142,6 +142,10 @@ function nearestRoad(ll,noPk){let best=null;
 const MI=km=>km*0.621371;
 // how far along the road from the point nearest the address to one end of its stretch, so the route drives to the nearer interchange
 const alongKm=(nr,id)=>KM(nr.a.geo,nr.b.geo)*(id===nr.a.id?nr.u:1-nr.u);
+// a place west of the map (Manhattan, Brooklyn, western Queens, the Bronx) reaches the island by one of the roads that run off its west edge;
+// let the route pick whichever gives the best trip, costed as highway driving rather than local streets, so a modified route can still start there
+const GATES=NODES.filter(n=>n.geo&&(n.dest==='New York'||n.dest==='Whitestone Br'));const WEST_EDGE=-73.79;
+function viaCity(g,noPk,nodes,cost){if(g.lon>=WEST_EDGE)return false;for(const n of GATES){if(noPk&&[...n.roads].every(k=>ROADS[k].type==='p'))continue;const c=KM([g.lat,g.lon],n.geo)*18*1.1;if(!nodes.includes(n.id))nodes.push(n.id);cost[n.id]=Math.min(cost[n.id]??1e9,c)}return true}
 /* address lookup: inside Claude, the page asks Claude; on the web it asks /api/geocode (OpenStreetMap, via a small server function) */
 let SAMPLE=null;const IN_CLAUDE=!!(window.claude&&claude.use);const WEB_GEO=!IN_CLAUDE&&/^https?:$/.test(location.protocol);
 let CANGEO=WEB_GEO;if(IN_CLAUDE)claude.use('sample').then(s=>{SAMPLE=s;CANGEO=!!s;document.body.classList.toggle('canaddr',!!s)}).catch(()=>{});
@@ -332,9 +336,10 @@ async function resolveAny(v,noPk){const e=exact(v);if(e)return e;
    const nodes=nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id];
    const cand=NODES.filter(n=>n.geo&&[...n.roads].some(k=>!(noPk&&ROADS[k].type==='p'))).map(n=>({n,d:KM([g.lat,g.lon],n.geo)})).filter(o=>o.d<9).sort((x,y)=>x.d-y.d).slice(0,10);
    const cost={};for(const o of cand)cost[o.n.id]=o.d*18*2.5;for(const id of nodes)cost[id]=Math.min(cost[id]??1e9,(nr.d+alongKm(nr,id))*18*2.5+18);
-   return {name:g.label||v,nodes:[...new Set([...nodes,...cand.map(o=>o.n.id)])],cost,addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}
+   const all=[...new Set([...nodes,...cand.map(o=>o.n.id)])];const city=viaCity(g,noPk,all,cost);
+   return {name:g.label||v,nodes:all,cost,addr:{city,label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}
  const f=resolve(v);if(f)return f;
- if(CANGEO){try{const g=await geocode(v.trim());const nr=nearestRoad([g.lat,g.lon],noPk);if(nr){const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;const nodes=nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id];const cost={};for(const id of nodes)cost[id]=(nr.d+alongKm(nr,id))*18*2.5+18;return {name:g.label||v,nodes,cost,addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}}catch(e){}}
+ if(CANGEO){try{const g=await geocode(v.trim());const nr=nearestRoad([g.lat,g.lon],noPk);if(nr){const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;const nodes=nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id];const cost={};for(const id of nodes)cost[id]=(nr.d+alongKm(nr,id))*18*2.5+18;const city=viaCity(g,noPk,nodes,cost);return {name:g.label||v,nodes,cost,addr:{city,label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}}catch(e){}}
  return null}
 function clearRoute(){state.route=null;state.drawn=null;{const e=document.getElementById('sum');if(e)e.textContent=''}routeG.innerHTML='';pinsG.innerHTML='';document.body.classList.remove('routing','spotting');for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
 let runId=0;const pref={via:null,avoid:new Set()};
@@ -375,7 +380,7 @@ async function run(explicit){const id=++runId;dirty=false;
  routeG.innerHTML=svgR+(motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches?`<circle r="6" class="car"><animateMotion dur="${Math.max(2.5,flat.length*0.35)}s" repeatCount="indefinite" path="${motion}"/></circle>`:'');
  for(const r in roadEls)roadEls[r].classList.toggle('on',used.has(r));setEx(used);
  const onIds=new Set();legs.forEach(L=>{onIds.add(L.a);onIds.add(L.b)});for(const m in markEls)markEls[m].classList.toggle('on',onIds.has(MARK[m].id));art.querySelectorAll('.dest').forEach(d=>d.classList.toggle('on',(DESTS[d.dataset.d]||[]).some(n=>onIds.has(n.id))));
- const a=NODES[startN],b=NODES[endN];const pa=A.addr?A.addr.pt:[a.x,a.y],pb=B.addr?B.addr.pt:[b.x,b.y];
+ const a=NODES[startN],b=NODES[endN];const pa=A.addr&&!A.addr.city?A.addr.pt:[a.x,a.y],pb=B.addr&&!B.addr.city?B.addr.pt:[b.x,b.y];
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
  const you=(p,t,cls)=>`<g class="you ${cls}"><circle class="pin ${cls}" cx="${p[0]}" cy="${p[1]}" r="9"/></g>`;
  pinsG.innerHTML=stub(pa,a)+stub(pb,b)+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end');
@@ -430,7 +435,7 @@ function stripMap(legs,A,B){
  const dot=(cx,end)=>`<circle cx="${cx}" cy="${LY}" r="8" class="spin${end?' end':''}"/>`;
  const tag=(cx,name)=>{const w=tagW(name);return `<rect x="${cx-w/2}" y="${LY-11}" width="${w}" height="22" rx="3" style="fill:${VC(TAG)}"/><text x="${cx}" y="${LY+4}" class="tagt" style="fill:${VC('#ffffff')}">${esc(name)}</text>`};
  const stub=(xa,xb,mi)=>`<line x1="${xa}" y1="${LY}" x2="${xb}" y2="${LY}" class="sstub"/>${mi?`<text x="${(xa+xb)/2}" y="${LY-10}" class="sml" text-anchor="middle">${mi}</text>`:''}`;
- const miles=v=>v.addr&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';
+ const miles=v=>v.addr&&!v.addr.city&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';
  if(A.addr)o+=stub(sx,X[0]-halfMark(0)+4,miles(A))+dot(sx)+`<text x="${sx-13}" y="${LY+4.5}" class="send" text-anchor="end">${esc(sName)}</text>`;
  else if(sDest)o+=stub(sx+tagW(A.name)/2,X[0]-halfMark(0)+4,'')+tag(sx,A.name);
  const XL=X[X.length-1];
@@ -469,7 +474,7 @@ function stripMapV(legs,A,B){
   let name=N.names[0]||'';if(i===0&&!A.addr&&!sDest&&!name)name=A.name;if(i===jn.length-1&&!B.addr&&!eDest&&!name)name=B.name;
   if(name&&!(i===0&&sDest)&&!(i===jn.length-1&&eDest))labs+=`<text x="${LX+(m?m.w/2:10)+10}" y="${cy+4.5}" class="sjn">${esc(clip(name,30))}</text>`});
  const vstub=(ya,yb,mi)=>`<line x1="${LX}" y1="${ya}" x2="${LX}" y2="${yb}" class="sstub"/>${mi?`<text x="${LX+14}" y="${(ya+yb)/2+4}" class="sml">${mi}</text>`:''}`;
- const miles=v=>v.addr&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';
+ const miles=v=>v.addr&&!v.addr.city&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';
  const tag=(cy,name)=>{const w=tagW(name);return `<rect x="${LX-11}" y="${cy-11}" width="${w}" height="22" rx="3" style="fill:${VC(TAG)}"/><text x="${LX-11+w/2}" y="${cy+4}" class="tagt" style="fill:${VC('#ffffff')}">${esc(name)}</text>`};
  if(A.addr)o+=vstub(sy,Y[0]-half(sNode),miles(A))+`<circle cx="${LX}" cy="${sy}" r="8" class="spin"/><text x="${LX+16}" y="${sy+4.5}" class="send">${esc(shortName(A.name))}</text>`;
  else if(sDest)o+=vstub(sy+11,Y[0]-half(sNode),'')+tag(sy,A.name);
@@ -507,7 +512,7 @@ function stripCompass(legs,A,B,W){W=W||Math.min(out.clientWidth||360,520);const 
  const endDot=(p,d,name,mi,end)=>{const a=[p[0]+d[0]*44,p[1]+d[1]*44];stubSeg([p[0]+d[0]*10,p[1]+d[1]*10],a);els.top+=`<circle cx="${a[0]}" cy="${a[1]}" r="8" class="spin${end?' end':''}"/>`;take([a[0]-9,a[1]-9,a[0]+9,a[1]+9]);
   const w=mtw(name,12.5,'bold');for(const [x,y] of [[a[0]+14,a[1]-8],[a[0]-14-w,a[1]-8],[a[0]-w/2,a[1]+12],[a[0]-w/2,a[1]-28]]){const r=[x,y,x+w,y+16];if(free(r)){els.lab+=`<text x="${x}" y="${y+12}" class="send">${esc(name)}</text>`;take(r);break}}
   if(mi){const m=[(a[0]+p[0])/2,(a[1]+p[1])/2],w2=mtw(mi,9,'italic');const r=d[1]?[m[0]+8,m[1]-6,m[0]+8+w2,m[1]+5]:[m[0]-w2/2,m[1]-16,m[0]+w2/2,m[1]-5];if(free(r)){els.lab+=`<text x="${r[0]}" y="${r[3]-1}" class="scap" style="font-size:9px">${mi}</text>`;take(r)}}};
- const miles=v=>v.addr&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';const shortName=v=>clip(String(v).split(',')[0],24);
+ const miles=v=>v.addr&&!v.addr.city&&MI(v.addr.d)>=0.3?'≈'+MI(v.addr.d).toFixed(1)+' mi':'';const shortName=v=>clip(String(v).split(',')[0],24);
  const d0=D[0],dn=D[D.length-1];
  if(B.addr)endDot(Q[Q.length-1],dn,shortName(B.name),miles(B),1);else if(eDest)endTag(Q[Q.length-1],dn,B.name);
  if(A.addr)endDot(Q[0],[-d0[0],-d0[1]],shortName(A.name),miles(A),0);else if(sDest)endTag(Q[0],[-d0[0],-d0[1]],A.name);
