@@ -177,16 +177,6 @@ function route(fromNodes,toNodes,noPk,fromCost={},toCost={},opt={}){const avoid=
  const legs=[];for(const st of steps){const last=legs[legs.length-1];if(st.road==='ramp'){legs.push({ramp:st.ramp,rev:st.rev,a:st.fromNode,b:st.to});continue}
   if(last&&last.road===st.road&&!last.ramp){last.b=st.to;last.t1=st.t1}else legs.push({road:st.road,a:st.fromNode,b:st.to,t0:st.t0,t1:st.t1})}
  legs.cost=bestEnd;return legs}
-/* a trip with stops: one leg of driving per stop, each starting where the last one ended.
-   A road the trip must use (via) goes on whichever stretch it adds least to. */
-function chain(P,noPk,avoid,via,at){const legs=[];legs.cost=0;let from=P[0].nodes,fc=P[0].cost||{};
- for(let i=1;i<P.length;i++){const b=P[i],v=at===i-1?via:null;const hit=from.find(n=>b.nodes.includes(n));
-  if(hit!=null&&!v){from=[hit];fc={};continue}
-  const ls=route(from,b.nodes,noPk,fc,b.cost||{},{avoid,via:v});if(!ls||!ls.length)return null;
-  ls.forEach(L=>L.piece=i);legs.push(...ls);legs.cost+=ls.cost;from=[ls[ls.length-1].b];fc={}}
- return legs.length?legs:null}
-function routeTrip(P,noPk,opt){if(!opt.via||P.length===2)return chain(P,noPk,opt.avoid,opt.via,0);
- let best=null;for(let i=0;i<P.length-1;i++){const l=chain(P,noPk,opt.avoid,opt.via,i);if(l&&(!best||l.cost<best.cost))best=l}return best}
 const nm=n=>{const N=NODES[n];return N.names[0]||(N.marker?'':'')};
 const exitOf=(n,r)=>NODES[n].exits[r];
 function dirWord(leg){const r=ROADS[leg.road];const a=NODES[leg.a],b=NODES[leg.b];const dx=b.x-a.x,dy=b.y-a.y;return Math.abs(dx)>=Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north')}
@@ -200,7 +190,7 @@ let V={k:1,x:0,y:0};
 // true while the view is the automatic whole-island fit; panning or zooming by hand turns it off until the next fit
 let autoFit=true;
 const W=()=>svg.clientWidth,H=()=>svg.clientHeight;
-function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);const k=V.k;
+function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);sizeX();const k=V.k;
  document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%';if(!autoFit)headTop()}
 // Whole island, edge to edge. On a narrow screen the margins shrink and the island sits high, so the spare height
 // goes to the ocean below instead of a band of empty Sound above.
@@ -256,7 +246,7 @@ const markEls={};art.querySelectorAll('.mk').forEach(g=>{markEls[g.dataset.m]=g;
 const tip=document.getElementById('tip');let hoverR=null;
 /* what a pointer is on. Interchange symbols are small and sit on the roads' own (wider) hit lines,
    so the nearest one within a fingertip wins over the road under it. */
-function target(e){for(const x of document.elementsFromPoint(e.clientX,e.clientY)){const d=x.closest&&x.closest('.dest');if(d)return d}
+function target(e){const under=document.elementsFromPoint(e.clientX,e.clientY);for(const x of under){const d=x.closest&&x.closest('.pinx');if(d)return d}for(const x of under){const d=x.closest&&x.closest('.dest');if(d)return d}
  const b=svg.getBoundingClientRect(),wx=(e.clientX-b.left-V.x)/V.k,wy=(e.clientY-b.top-V.y)/V.k;let best=null,bd=(e.pointerType==='touch'?22:12)/V.k;
  for(const m in MARK){if(!markEls[m])continue;const d=Math.hypot(MARK[m].x-wx,MARK[m].y-wy);if(d<bd){bd=d;best=markEls[m]}}
  return best||e.target.closest('.hit,.mk,.dest')}
@@ -264,7 +254,7 @@ function hover(e){if(drag)return;const el=target(e);if(!el){tip.hidden=true;if(h
  svg.style.cursor='pointer';let label='';
  if(el.classList.contains('hit')){const k=el.dataset.r;label=`${ROADS[k].full}`;if(!state.route&&!state.spot&&hoverR!==k){spot(k,true)}hoverR=k}
  else if(el.classList.contains('mk')){const n=MARK[el.dataset.m];label=(n.names[0]?n.names[0]+' · ':'')+[...n.roads].map(r=>ROADS[r].short+(n.exits[r]?' '+n.exits[r]:'')).join(' × ')}
- else label=el.dataset.d;
+ else if(el.classList.contains('pinx'))label=el.getAttribute('aria-label');else label=el.dataset.d;
  tip.textContent=label;tip.hidden=false;tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}
 svg.addEventListener('pointerleave',()=>{tip.hidden=true;if(!state.spot)unspot()});
 function spot(k,soft){document.body.classList.add('spotting');setEx(new Set([k]));for(const r in roadEls)roadEls[r].classList.toggle('on',r===k);for(const m in markEls)markEls[m].classList.toggle('on',MARK[m].roads.has(k));document.body.dataset.spot=k}
@@ -277,7 +267,7 @@ function miniMark(nodeId,h){const n=NODES[nodeId];if(!n||!n.marker||!MARKPRIM[n.
  const pad=2,save=defs;defs='';const body=p[2].map(prim).join('');const d=defs;defs=save;const H=h||(b[3]>40?30:b[3]>20?20:14);const k=H/(b[3]+pad*2);
  return `<svg class="mm" width="${((b[2]+pad*2)*k).toFixed(1)}" height="${H}" viewBox="${b[0]-pad} ${b[1]-pad} ${b[2]+pad*2} ${b[3]+pad*2}" aria-hidden="true"><defs>${d}</defs>${body}</svg>`}
 /* ---------- cards ---------- */
-const card=document.getElementById('info');const state={route:null,spot:null,stops:[]};
+const card=document.getElementById('info');const state={route:null,spot:null};
 function shieldHTML(k,px=30){const s=SHIELD[k];if(!s)return '';if(s[0]==='p'){const asp=k==='cip'?1.25:1.4871;return `<svg width="${px*asp}" height="${px}" aria-hidden="true"><use href="#sh${px>=64?'F':'C'}-${k}" width="${px*asp}" height="${px}"/></svg>`}
  return `<svg width="${px*1.15}" height="${px}" viewBox="-17 -14 34 28" aria-hidden="true">${shieldG(s[0],s[1],-15,-13,30,26,k)}</svg>`}
 const ends=k=>{const r=ROADS[k];const nn=[r.nodes[0].n,r.nodes[r.nodes.length-1].n];return nn.map(n=>n.dest||n.names[0]||'')};
@@ -289,6 +279,7 @@ function roadCard(k){const r=ROADS[k];const [a,b]=ends(k);const n=r.nodes.filter
  openCard(`<span class="ico">${shieldHTML(k,26)}</span><h2>${esc(r.full)}</h2><span class="meta">${TYPE[r.type]}${r.aka?' · '+esc(r.aka):''}</span>
  <div class="row">Runs ${esc(a)} to ${esc(b)} · ${r.type==='p'?'cars only, no trucks':'trucks allowed'}${n?` · ${n} numbered interchanges on the map`:''}<span class="acts"><button data-spot="${k}">${state.spot===k?'clear spotlight':'spotlight it'}</button></span></div>`)}
 function click(e){const el=target(e);if(!el){if(!card.hidden)closeCard();return}tip.hidden=true;
+ if(el.classList.contains('pinx')){unpick(el.dataset.end);return}
  if(el.classList.contains('dest'))pick(el.dataset.d);else if(el.classList.contains('mk'))pick(placeOf(MARK[el.dataset.m]));else roadCard(el.dataset.r)}
 svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const el=e.target.closest('.mk,.dest');if(el){e.preventDefault();pick(el.classList.contains('dest')?el.dataset.d:placeOf(MARK[el.dataset.m]))}}});
 
@@ -305,37 +296,36 @@ function find(q){q=q.trim().toLowerCase();if(!q)return null;for(const [k,p] of P
  for(const [k,p] of PL)if(k.toLowerCase().startsWith(q))return {p};for(const [k,p] of PL)if(k.toLowerCase().includes(q))return {p};for(const k in ROADS)if(ROADS[k].full.toLowerCase().includes(q))return {r:k};return null}
 
 /* ---------- building a trip by clicking the map ----------
-   Clicking an exit, interchange or destination tag adds it to the trip: the first click fills From, the next fills To,
-   and each click after that extends the trip to the new place, keeping the old end as a stop on the way.
-   Clicking a stop again takes it out; clicking the end again goes back to the last stop. */
+   Clicking an exit, interchange or destination tag fills From, then To (the trip is drawn), then replaces To.
+   Each end gets an × on the map that takes it off again. */
 const placeOf=n=>{if(!n)return null;const own=k=>PL.has(k)&&PL.get(k).nodes.includes(n.id);if(n.names[0]&&own(n.names[0]))return n.names[0];
  for(const [k,p] of PL)if(p.nodes.length===1&&p.nodes[0]===n.id)return k;for(const [k,p] of PL)if(p.nodes.includes(n.id))return k;return null};
 const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
-const tripKey=()=>fIn.value.trim().toLowerCase()+'|'+tIn.value.trim().toLowerCase();
 function pick(name){if(!name)return;closeCard();const f=fIn.value.trim(),t=tIn.value.trim();
- if(!f||(!t&&same(f,name))){fIn.value=same(f,name)?'':name;dirty=true;showClr();markStart();return}
- if(!t){tIn.value=name}
- else{const si=state.stops.findIndex(s=>same(s,name));
-  if(si>=0)state.stops.splice(si,1);
-  else if(same(t,name)){if(!state.stops.length)return;tIn.value=state.stops.pop()}
-  else if(same(f,name))return;
-  else{state.stops.push(t);tIn.value=name}}
- state.trip=tripKey();run(true)}
-/* a pin on the map where a clicked start is, until the trip is drawn */
-function markStart(){pinsG.innerHTML='';const p=exact(fIn.value);if(!p||!p.nodes.length)return;const n=NODES[p.nodes[0]];pinsG.innerHTML=`<circle class="pin" cx="${n.x}" cy="${n.y}" r="9"/>`}
+ if(same(f,name)||same(t,name))return;
+ if(!f)fIn.value=name;else tIn.value=name;
+ if(fIn.value.trim()&&tIn.value.trim())run(true);else{dirty=true;showClr();endPins()}}
+/* take one end off: the route goes, the other end stays pinned */
+function unpick(which){runId++;(which==='from'?fIn:tIn).value='';clearRoute();state.alts=[];out.innerHTML='';drawVia();dirty=true;showClr();endPins();fit()}
+/* the × beside a pin keeps the same size on screen at any zoom */
+const XPIN=(p,which)=>`<g class="pinx" data-end="${which}" data-x="${p[0]}" data-y="${p[1]}" transform="translate(${p[0]} ${p[1]}) scale(${1/V.k})" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><g transform="translate(13 -13)"><circle r="10"/><path d="M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5"/></g></g>`;
+const sizeX=()=>pinsG.querySelectorAll('.pinx').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${1/V.k})`));
+/* pins for ends chosen without a trip yet */
+function endPins(){pinsG.innerHTML='';for(const [i,which,cls] of [[fIn,'from',''],[tIn,'to',' end']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
+ pinsG.insertAdjacentHTML('beforeend',`<circle class="pin${cls}" cx="${n.x}" cy="${n.y}" r="9"/>`+XPIN([n.x,n.y],which))}}
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
 function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();dirty=true;showClr();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
-document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];state.stops.reverse();run()};
+document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];if(fIn.value.trim()&&tIn.value.trim())run();else endPins()};
 /* the → search button turns into a × once a trip is showing; editing either box turns it back */
 const goB=document.getElementById('go');let dirty=false,xDown=false;
 const showClr=()=>{const x=!dirty&&(!!state.route||out.innerHTML.trim()!=='');goB.classList.toggle('x',x);goB.type=x?'button':'submit';goB.setAttribute('aria-label',x?'Clear both boxes and reset the map':'Show the way');goB.title=x?'Clear':''};
-function resetAll(){runId++;state.optOpen=false;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.stops=[];state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
+function resetAll(){runId++;state.optOpen=false;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
 /* a blur-triggered search can flip the button mid-click; that same click must not clear */
 goB.addEventListener('pointerdown',()=>{xDown=goB.classList.contains('x')});
 goB.addEventListener('click',e=>{if(goB.classList.contains('x')){e.preventDefault();if(xDown||e.detail===0)resetAll()}xDown=false});
-[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr();if(!state.route)pinsG.innerHTML=''}));
+[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr();if(!state.route)endPins()}));
 new MutationObserver(showClr).observe(out,{childList:true});
 document.getElementById('rform').onsubmit=e=>{e.preventDefault();run(true)};trk.onchange=()=>run();
 [fIn,tIn].forEach(i=>i.addEventListener('change',()=>{if(exact(i.value))run()}));
@@ -374,16 +364,15 @@ function intent(v){let via=null,avoid=[];v=v.replace(/\s+(?:instead of|not|avoid
  v=v.replace(/\s+(?:via|using|taking|take|by way of)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:instead of|not|avoid)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)via=k;return ''});return {v:v.trim(),via,avoid}}
 async function run(explicit){const id=++runId;dirty=false;
  if(!tIn.value.trim()&&/\s+to\s+/i.test(fIn.value)){const [x,...y]=fIn.value.split(/\s+to\s+/i);fIn.value=x;tIn.value=y.join(' to ')}
- const I1=intent(fIn.value),I2=intent(tIn.value);const tk=I1.v.toLowerCase()+'|'+I2.v.toLowerCase();if(state.trip&&tk!==state.trip&&tk.split('|').sort().join('|')!==state.trip.split('|').sort().join('|')){pref.via=null;pref.avoid.clear();state.stops=[]}state.trip=tk;if(I1.via||I2.via){pref.via=I1.via||I2.via}for(const k of [...I1.avoid,...I2.avoid])pref.avoid.add(k);
+ const I1=intent(fIn.value),I2=intent(tIn.value);const tk=I1.v.toLowerCase()+'|'+I2.v.toLowerCase();if(state.trip&&tk!==state.trip&&tk.split('|').sort().join('|')!==state.trip.split('|').sort().join('|')){pref.via=null;pref.avoid.clear()}state.trip=tk;if(I1.via||I2.via){pref.via=I1.via||I2.via}for(const k of [...I1.avoid,...I2.avoid])pref.avoid.add(k);
  if(I1.v!==fIn.value.trim())fIn.value=I1.v;if(I2.v!==tIn.value.trim())tIn.value=I2.v;drawVia();
  const fv=fIn.value,tv=tIn.value;if(fv.trim()&&!tv.trim()){if(explicit)tIn.focus();return}if(!fv.trim()||!tv.trim()){if(explicit)out.innerHTML=`<p class="warn">${!fv.trim()?'Add a starting place or address':'Add a destination or address'}.</p>`;return}
  const needs=!exact(fv)||!exact(tv);if(needs&&CANGEO)out.innerHTML='<p class="sm warn" style="color:var(--wt)">Finding the nearest main road…</p>';
- let A,B,S;try{[A,B,...S]=await Promise.all([resolveAny(fv,trk.checked),resolveAny(tv,trk.checked),...state.stops.map(v=>resolveAny(v,trk.checked).catch(()=>null))])}catch(e){if(id!==runId)return;clearRoute();state.alts=[];drawVia();out.innerHTML=`<p class="warn">${e&&e.code==='not_granted'?'Address lookup needs permission to ask Claude. Pick a place from the list instead.':e&&e.code==='rate_limited'?'Too many lookups just now. Try again in a minute.':e&&(e.code==='network'||e.code==='noapi')?'Address lookup isn’t available right now. Pick a place from the list instead.':'Couldn’t place that address on Long Island. Try adding the town, or pick a place from the list.'}</p>`;return}
+ let A,B;try{[A,B]=await Promise.all([resolveAny(fv,trk.checked),resolveAny(tv,trk.checked)])}catch(e){if(id!==runId)return;clearRoute();state.alts=[];drawVia();out.innerHTML=`<p class="warn">${e&&e.code==='not_granted'?'Address lookup needs permission to ask Claude. Pick a place from the list instead.':e&&e.code==='rate_limited'?'Too many lookups just now. Try again in a minute.':e&&(e.code==='network'||e.code==='noapi')?'Address lookup isn’t available right now. Pick a place from the list instead.':'Couldn’t place that address on Long Island. Try adding the town, or pick a place from the list.'}</p>`;return}
  if(id!==runId)return;
  if(!A||!B){clearRoute();state.alts=[];drawVia();out.innerHTML=`<p class="warn">${!A?'Couldn’t find the start':'Couldn’t find the destination'}. ${CANGEO?'Try adding the town, or pick':'Pick'} a place from the list.</p>`;return}
- S=S.filter(Boolean);const P=[A,...S,B];
- if(!S.length&&A.nodes.some(n=>B.nodes.includes(n))){clearRoute();state.alts=[];drawVia();out.innerHTML='<p class="warn">You’re already there.</p>';return}
- const legs=routeTrip(P,trk.checked,{via:pref.via,avoid:pref.avoid});clearRoute();
+ if(A.nodes.some(n=>B.nodes.includes(n))){clearRoute();state.alts=[];drawVia();out.innerHTML='<p class="warn">You’re already there.</p>';return}
+ const legs=route(A.nodes,B.nodes,trk.checked,A.cost||{},B.cost||{},{via:pref.via,avoid:pref.avoid});clearRoute();
  if(!legs){document.getElementById('sum').textContent='';out.innerHTML=`<p class="warn">No way there on this map${pref.via?` by way of ${esc(ROADS[pref.via].full)}`:''}${pref.avoid.size?` without ${[...pref.avoid].map(k=>esc(ROADS[k].full)).join(' or ')}`:''}${trk.checked?' without parkways':''}.</p>`;state.alts=[];drawVia();document.getElementById('opts').hidden=false;return}
  state.route=legs;document.body.classList.add('routing');closeCard();
  let svgR='',pts=[];const used=new Set();let km=0;
@@ -398,7 +387,7 @@ async function run(explicit){const id=++runId;dirty=false;
  // other roads worth offering: ones that give a real route, not much longer, and change the trip
  const alts=[];const sig=ls=>ls.filter(L=>!L.ramp).map(L=>L.road).join('>');const seen=new Set([sig(legs)]);
  for(const k of Object.keys(SHIELD)){if(used.has(k)||pref.avoid.has(k)||(trk.checked&&ROADS[k].type==='p'))continue;
-  const alt=routeTrip(P,trk.checked,{via:k,avoid:pref.avoid});if(!alt||alt.cost>legs.cost*1.25+60)continue;const g=sig(alt);if(seen.has(g))continue;seen.add(g);alts.push([k,alt.cost])}
+  const alt=route(A.nodes,B.nodes,trk.checked,A.cost||{},B.cost||{},{via:k,avoid:pref.avoid});if(!alt||alt.cost>legs.cost*1.25+60)continue;const g=sig(alt);if(seen.has(g))continue;seen.add(g);alts.push([k,alt.cost])}
  alts.sort((p,q)=>p[1]-q[1]);state.alts=alts.slice(0,3).map(p=>p[0]);state.usesPk=[...used].some(k=>ROADS[k].type==='p');
  const changes=legs.length-1-legs.filter(L=>L.ramp).length*0;state.drawn={legs,A,B};drawStrip();document.getElementById('sum').textContent=`${changes?changes+' change'+(changes>1?'s':''):'no changes'}${km?` · about ${Math.round(MI(km))} mi`:''}`;
  drawVia();
@@ -410,8 +399,8 @@ async function run(explicit){const id=++runId;dirty=false;
  const a=NODES[startN],b=NODES[endN];const pa=A.addr?A.addr.pt:[a.x,a.y],pb=B.addr?B.addr.pt:[b.x,b.y];
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
  const you=(p,t,cls)=>`<g class="you ${cls}"><circle class="pin ${cls}" cx="${p[0]}" cy="${p[1]}" r="9"/></g>`;
- const stopIds=new Set(legs.slice(0,-1).filter((L,i)=>L.piece!==legs[i+1].piece).map(L=>L.b));
- pinsG.innerHTML=stub(pa,a)+stub(pb,b)+[...stopIds].map(id=>`<circle class="pin stop" cx="${NODES[id].x}" cy="${NODES[id].y}" r="7"/>`).join('')+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end');
+
+ pinsG.innerHTML=stub(pa,a)+stub(pb,b)+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end')+XPIN(pa,'from')+XPIN(pb,'to');
  fit()}
 
 /* ---------- the trip as a strip map: the map's own lines, exits and interchange symbols, laid out horizontally ---------- */

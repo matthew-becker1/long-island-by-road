@@ -127,17 +127,18 @@ await t('desktop: a start with no destination keeps the whole island in view and
   await d.fill('#from', '');
 });
 
-await t('desktop: clicking exits builds the trip: From, To, then stops', async () => {
+await t('desktop: click an exit for the start, another for the end; × on the map takes one off', async () => {
   await d.click('#go'); await d.waitForTimeout(300); if (await d.inputValue('#from')) { await d.click('#go'); await d.waitForTimeout(300); }
   await d.click('#zfit'); await d.waitForTimeout(700);
-  const mk = async m => { const b = await (await d.$(`.mk[data-m="${m}"]`)).boundingBox(); await d.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await d.waitForTimeout(600); };
-  await mk('lie_38'); assert.equal(await d.inputValue('#from'), 'East Hills'); assert.equal(await d.inputValue('#to'), '');
-  await mk('sag_lie'); assert.equal(await d.inputValue('#to'), 'Brentwood'); assert.ok(await d.$('#out svg.strip'));
-  await mk('rmc_oc'); assert.equal(await d.inputValue('#to'), 'Captree');
-  assert.equal(await d.$$eval('#pins .pin.stop', e => e.length), 1, 'Brentwood is a stop');
-  assert.match(await d.textContent('#out'), /Brentwood/);
-  await mk('sag_lie'); assert.equal(await d.$$eval('#pins .pin.stop', e => e.length), 0, 'clicking a stop again removes it');
-  assert.equal(await d.inputValue('#to'), 'Captree'); assert.deepEqual(d.errors, []);
+  const at = async sel => { const b = await (await d.$(sel)).boundingBox(); await d.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await d.waitForTimeout(600); };
+  await at('.mk[data-m="lie_38"]'); assert.equal(await d.inputValue('#from'), 'East Hills'); assert.equal(await d.inputValue('#to'), '');
+  assert.equal(await d.$$eval('#pins .pinx', e => e.length), 1, 'start has an ×');
+  await at('.mk[data-m="rmc_oc"]'); assert.equal(await d.inputValue('#to'), 'Captree'); assert.ok(await d.$('#out svg.strip'));
+  assert.equal(await d.$$eval('#pins .pinx', e => e.length), 2, 'both ends have an ×');
+  await at('#pins .pinx[data-end="from"] circle'); assert.equal(await d.inputValue('#from'), ''); assert.equal(await d.inputValue('#to'), 'Captree');
+  assert.equal(await d.$('#out svg.strip'), null, 'route goes with the start');
+  await at('.mk[data-m="sag_lie"]'); assert.equal(await d.inputValue('#from'), 'Brentwood'); assert.ok(await d.$('#out svg.strip'));
+  assert.deepEqual(d.errors, []);
   await d.click('#go'); await d.waitForTimeout(300);
 });
 await t('desktop: zooming in drops the header back to the top; fitting lifts it again', async () => {
