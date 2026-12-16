@@ -154,7 +154,8 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #info{margin:12px auto 0}
 /* phone: the trip runs down the screen like a line diagram on a station wall */
 .vstrip,.cstrip{display:block;margin:0 auto}
-@media (max-width:640px){
+/* keep 960px in step with NARROW in app.js: below it every browser, desktop included, gets the phone layout */
+@media (max-width:960px){
  #sound{padding:10px 14px 12px}
  .rail{grid-template-columns:auto 1fr;margin-bottom:8px}.rail .kicker{grid-column:1;text-align:left}#zoom{grid-column:2}
  .ask{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;position:relative;padding-right:40px;font-size:17px;text-align:left}
@@ -373,21 +374,28 @@ function passes(leg){const f=FAINT[leg.road];if(!f)return 0;const lo=Math.min(le
 
 /* ---------- view: pan / zoom ---------- */
 const LAND={x:345,y:140,w:2880,h:970};
+// keep 960px in step with the phone-layout media query in shell.html
+const NARROW=matchMedia('(max-width:960px)');
 let V={k:1,x:0,y:0};
+// true while the view is the automatic whole-island fit; panning or zooming by hand turns it off until the next fit
+let autoFit=true;
 const W=()=>svg.clientWidth,H=()=>svg.clientHeight;
 function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);const k=V.k;
  document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%'}
-function fit(anim=true,box=LAND,pad=40){const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=(H()-box.h*k)/2-box.y*k;go({k,x,y},anim)}
+// Whole island, edge to edge. On a narrow screen the margins shrink and the island sits high, so the spare height
+// goes to the ocean below instead of a band of empty Sound above.
+function fit(anim=true,box=LAND,pad){autoFit=true;const narrow=NARROW.matches;if(pad==null)pad=narrow?Math.max(8,W()*0.02):40;
+ const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim)}
 let raf=null;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
-function zoomAt(f,cx,cy,anim){const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
-function focus(x,y,k=1.6){go({k,x:W()/2-x*k,y:H()/2-y*k})}
-function focusBox(pts){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
+function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
+function focus(x,y,k=1.6){autoFit=false;go({k,x:W()/2-x*k,y:H()/2-y*k})}
+function focusBox(pts){autoFit=false;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
 svg.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0022));zoomAt(f,e.offsetX,e.offsetY,false)},{passive:false});
 const ptrs=new Map();let drag=null,moved=0;
 svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y};else if(ptrs.size===2){const [a,b]=[...ptrs.values()];drag={pinch:Math.hypot(a.x-b.x,a.y-b.y),k:V.k,vx:V.x,vy:V.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}});
 svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)){hover(e);return}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!drag)return;
- if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V={k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r};apply();moved=99;return}
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){V.x=drag.vx+dx;V.y=drag.vy+dy;apply();svg.classList.add('dragging')}});
+ if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V={k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r};apply();autoFit=false;moved=99;return}
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){autoFit=false;V.x=drag.vx+dx;V.y=drag.vy+dy;apply();svg.classList.add('dragging')}});
 const end=e=>{ptrs.delete(e.pointerId);if(ptrs.size===0){drag=null;svg.classList.remove('dragging')}else if(ptrs.size===1){const [a]=[...ptrs.values()];drag={x:a.x,y:a.y,vx:V.x,vy:V.y}}};
 svg.addEventListener('pointerup',e=>{const was=moved;end(e);if(was<=4)click(e)});svg.addEventListener('pointercancel',end);
 svg.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(1.8,e.offsetX,e.offsetY,true)});
@@ -486,7 +494,7 @@ async function resolveAny(v,noPk){const e=exact(v);if(e)return e;
  const f=resolve(v);if(f)return f;
  if(CANGEO){try{const g=await geocode(v.trim());const nr=nearestRoad([g.lat,g.lon],noPk);if(nr){const px=nr.a.x+(nr.b.x-nr.a.x)*nr.u,py=nr.a.y+(nr.b.y-nr.a.y)*nr.u;return {name:g.label||v,nodes:nr.u<0.15?[nr.a.id]:nr.u>0.85?[nr.b.id]:[nr.a.id,nr.b.id],addr:{label:g.label||v,road:nr.road,d:nr.d,pt:[px,py],prec:g.precision}}}}catch(e){}}
  return null}
-function clearRoute(){state.route=null;{const e=document.getElementById('sum');if(e)e.textContent=''}routeG.innerHTML='';pinsG.innerHTML='';document.body.classList.remove('routing','spotting');for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
+function clearRoute(){state.route=null;state.drawn=null;{const e=document.getElementById('sum');if(e)e.textContent=''}routeG.innerHTML='';pinsG.innerHTML='';document.body.classList.remove('routing','spotting');for(const r in roadEls)roadEls[r].classList.remove('on');for(const m in markEls)markEls[m].classList.remove('on')}
 let runId=0;const pref={via:null,avoid:new Set()};
 const roadOf=s=>{const f=find(s.replace(/^the\s+/i,''));return f&&f.r?f.r:null};
 function intent(v){let via=null,avoid=[];v=v.replace(/\s+(?:instead of|not|avoid(?:ing)?|skip(?:ping)?)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:via|using|taking|take)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)avoid.push(k);return ''});
@@ -518,9 +526,8 @@ async function run(explicit){const id=++runId;
  for(const k of Object.keys(SHIELD)){if(used.has(k)||pref.avoid.has(k)||(trk.checked&&ROADS[k].type==='p'))continue;
   const alt=route(A.nodes,B.nodes,trk.checked,A.cost||{},B.cost||{},{via:k,avoid:pref.avoid});if(!alt||alt.cost>legs.cost*1.25+60)continue;const g=sig(alt);if(seen.has(g))continue;seen.add(g);alts.push([k,alt.cost])}
  alts.sort((p,q)=>p[1]-q[1]);state.alts=alts.slice(0,3).map(p=>p[0]);state.usesPk=[...used].some(k=>ROADS[k].type==='p');
- const changes=legs.length-1-legs.filter(L=>L.ramp).length*0;const sm=innerWidth<=640?stripCompass(legs,A,B):stripMap(legs,A,B);
- out.innerHTML=`<div class="stripw">${sm.s}</div>`;document.getElementById('sum').textContent=`${changes?changes+' change'+(changes>1?'s':''):'no changes'}${km?` · about ${Math.round(MI(km))} mi on main roads`:''}`;
- fitStrip();bindPref();drawVia();
+ const changes=legs.length-1-legs.filter(L=>L.ramp).length*0;state.drawn={legs,A,B};drawStrip();document.getElementById('sum').textContent=`${changes?changes+' change'+(changes>1?'s':''):'no changes'}${km?` · about ${Math.round(MI(km))} mi on main roads`:''}`;
+ drawVia();
  const flat=[];legs.forEach(L=>{if(!L.ramp)flat.push(...sub(ROADS[L.road],L.t0,L.t1))});
  const motion=flat.length?'M'+flat.map(p=>p.join(' ')).join(' L'):'';
  routeG.innerHTML=svgR+(motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches?`<circle r="6" class="car"><animateMotion dur="${Math.max(2.5,flat.length*0.35)}s" repeatCount="indefinite" path="${motion}"/></circle>`:'');
@@ -530,7 +537,7 @@ async function run(explicit){const id=++runId;
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
  const you=(p,t,cls)=>`<g class="you ${cls}"><circle class="pin ${cls}" cx="${p[0]}" cy="${p[1]}" r="9"/></g>`;
  pinsG.innerHTML=stub(pa,a)+stub(pb,b)+you(pa,A.addr?'Start':'','')+you(pb,B.addr?'End':'','end');
- focusBox(pts.length?[...pts,pa,pb]:[pa,pb])}
+ fit()}
 
 /* ---------- the trip as a strip map: the map's own lines, exits and interchange symbols, laid out horizontally ---------- */
 const EXCLS={lie:0,nsp:1,ssp:3},SHOWPASS=false;
@@ -683,11 +690,19 @@ function stripCompass(legs,A,B,W){W=W||Math.min(out.clientWidth||360,520);const 
  const pad=8,y0=Math.floor(minY-pad),H=Math.ceil(maxY-minY+2*pad);
  return {s:`<svg class="strip cstrip" viewBox="0 ${y0} ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Route diagram">${els.line}${els.top}${els.lab}</svg>`}}
 
-function fitStrip(){const s=out.querySelector('.strip');if(!s||s.classList.contains('vstrip')||s.classList.contains('cstrip'))return;const W=+s.dataset.w,av=out.clientWidth-8;const k=Math.max(innerWidth<=860?0.62:0.5,Math.min(1,av/W));s.style.width=(W*k)+'px';s.style.height=(+s.viewBox.baseVal.height*k)+'px';
+/* The trip strip always fits the width it has. Narrow windows (the same breakpoint as the phone header in shell.html),
+   and trips too long to read at STRIP_MIN scale, get the north-up phone diagram instead. */
+const STRIP_MIN=0.72;
+function drawStrip(){const t=state.drawn;if(!t)return;const {legs,A,B}=t;
+ let sm=NARROW.matches?null:stripMap(legs,A,B);
+ if(sm){out.innerHTML=`<div class="stripw">${sm.s}</div>`;if((out.clientWidth-8)/sm.W<STRIP_MIN)sm=null}
+ if(!sm)out.innerHTML=`<div class="stripw">${stripCompass(legs,A,B).s}</div>`;
+ fitStrip();bindPref()}
+function fitStrip(){const s=out.querySelector('.strip');if(!s||s.classList.contains('vstrip')||s.classList.contains('cstrip'))return;const W=+s.dataset.w,av=out.clientWidth-8;const k=Math.min(1,av/W);s.style.width=(W*k)+'px';s.style.height=(+s.viewBox.baseVal.height*k)+'px';
  // drop intermediate names that collide with junction names or each other
  const keep=[];s.querySelectorAll('.sjn').forEach(t=>{try{const b=t.getBBox();keep.push([b.x-6,b.x+b.width+6,b.y,b.y+b.height])}catch(e){}});
  s.querySelectorAll('.slabs text').forEach(t=>{try{const b=t.getBBox();const hit=keep.some(([a,c,y0,y1])=>b.x<c&&b.x+b.width>a&&b.y<y1&&b.y+b.height>y0);t.style.display=hit?'none':'';if(!hit)keep.push([b.x-6,b.x+b.width+6,b.y,b.y+b.height])}catch(e){}})}
-addEventListener('resize',fitStrip);
+let rz=0,lastOutW=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(!state.drawn||!out.firstChild)return;const w=out.clientWidth;if(w!==lastOutW){lastOutW=w;drawStrip()}})});
 
 /* ---------- controls ---------- */
 document.getElementById('zin').onclick=()=>zoomAt(1.5,W()/2,H()/2,true);
@@ -695,9 +710,9 @@ document.getElementById('zout').onclick=()=>zoomAt(1/1.5,W()/2,H()/2,true);
 document.getElementById('zfit').onclick=()=>fit();
 addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='+'||e.key==='=')zoomAt(1.4,W()/2,H()/2,true);else if(e.key==='-')zoomAt(1/1.4,W()/2,H()/2,true);else if(e.key==='0')fit();else if(e.key==='Escape'){closeCard();clearRoute();state.alts=[];out.innerHTML='';drawVia()}else if(e.key==='/'){e.preventDefault();fIn.focus()}});
 document.querySelectorAll('[data-demo]').forEach(b=>{const go=()=>{const [f,t,tr]=b.dataset.demo.split('|');fIn.value=f;tIn.value=t;trk.checked=tr==='1';run(true)};b.onclick=go;b.onkeydown=e=>{if(e.key==='Enter')go()}});
-if(innerWidth<=760)fit(false,{x:400,y:150,w:1150,h:900},10);else fit(false);
+fit(false);
 state.alts=[];drawVia();
-new ResizeObserver(()=>{if(!state.route)fit(false)}).observe(svg);
+new ResizeObserver(()=>{if(autoFit)fit(false)}).observe(svg);
 window.__LI={ROADS,NODES,route,DESTS,PL,stripCompass,stripMap,resolveAny,dbg:async v=>{const r=await resolveAny(v,false);return r&&{name:r.name,nodes:r.nodes,addr:r.addr&&{road:r.addr.road,d:r.addr.d}}}};
 })();
 </script>

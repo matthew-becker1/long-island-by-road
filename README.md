@@ -6,7 +6,7 @@ shows the main roads to take. It ignores the last mile on purpose.
 
 - Desktop shows the trip as a horizontal strip: each road's shield centred on its own line, the road's
   name above, the direction under, and one exit chip wherever you change roads.
-- Phones show the trip north-up: the line turns the way you drive, and labels are placed by rule so they
+- Windows 960px wide or narrower (phones, and narrow desktop windows) show the trip north-up: the line turns the way you drive, and labels are placed by rule so they
   never overlap.
 - You can steer it: tap a shield to avoid that road, pick a road under "or by way of", tick
   "no parkways", or type it ("Syosset to Montauk via the LIE", "Jones Beach instead of Meadowbrook").

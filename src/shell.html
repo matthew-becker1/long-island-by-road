@@ -154,7 +154,8 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #info{margin:12px auto 0}
 /* phone: the trip runs down the screen like a line diagram on a station wall */
 .vstrip,.cstrip{display:block;margin:0 auto}
-@media (max-width:640px){
+/* keep 960px in step with NARROW in app.js: below it every browser, desktop included, gets the phone layout */
+@media (max-width:960px){
  #sound{padding:10px 14px 12px}
  .rail{grid-template-columns:auto 1fr;margin-bottom:8px}.rail .kicker{grid-column:1;text-align:left}#zoom{grid-column:2}
  .ask{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;position:relative;padding-right:40px;font-size:17px;text-align:left}
