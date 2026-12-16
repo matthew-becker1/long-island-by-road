@@ -287,7 +287,7 @@ document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fI
 /* the → search button turns into a × once a trip is showing; editing either box turns it back */
 const goB=document.getElementById('go');let dirty=false,xDown=false;
 const showClr=()=>{const x=!dirty&&(!!state.route||out.innerHTML.trim()!=='');goB.classList.toggle('x',x);goB.type=x?'button':'submit';goB.setAttribute('aria-label',x?'Clear both boxes and reset the map':'Show the way');goB.title=x?'Clear':''};
-function resetAll(){runId++;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
+function resetAll(){runId++;state.optOpen=false;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
 /* a blur-triggered search can flip the button mid-click; that same click must not clear */
 goB.addEventListener('pointerdown',()=>{xDown=goB.classList.contains('x')});
 goB.addEventListener('click',e=>{if(goB.classList.contains('x')){e.preventDefault();if(xDown||e.detail===0)resetAll()}xDown=false});
@@ -296,15 +296,18 @@ new MutationObserver(showClr).observe(out,{childList:true});
 document.getElementById('rform').onsubmit=e=>{e.preventDefault();run(true)};trk.onchange=()=>run();
 [fIn,tIn].forEach(i=>i.addEventListener('change',()=>{if(exact(i.value))run()}));
 setTimeout(()=>document.querySelector('.hint')?.classList.add('gone'),8000);
-function drawVia(){const el=document.getElementById('via'),op=document.getElementById('opts');const alts=(state.alts||[]).filter(k=>k!==pref.via);
+function drawVia(){const el=document.getElementById('via'),op=document.getElementById('opts'),ob=document.getElementById('optb'),pn=document.getElementById('optp');const alts=(state.alts||[]).filter(k=>k!==pref.via);
  const chip=(k,sel)=>`<button type="button" class="vb${sel?' sel':''}" data-via="${k}" aria-pressed="${!!sel}" title="${sel?'Stop requiring':'Go by way of'} ${esc(ROADS[k].full)}">${shieldHTML(k,22)}${sel?'<span class="x2">×</span>':''}</button>`;
- let h='';if(pref.via)h+=`<span class="grp">by way of ${chip(pref.via,1)}</span>`;
- if(alts.length)h+=`<span class="grp">${pref.via?'or':'or by way of'} ${alts.map(k=>chip(k)).join('')}</span>`;
- if(pref.avoid.size)h+=`<span class="grp">avoiding ${[...pref.avoid].map(k=>`<button type="button" class="vb sel" data-unavoid="${k}" title="Allow ${esc(ROADS[k].full)} again">${shieldHTML(k,22)}<span class="x2">×</span></button>`).join('')}</span>`;
- el.innerHTML=h;document.getElementById('pkopt').hidden=!(state.usesPk||trk.checked);
+ let h='';if(pref.via||alts.length)h+=`<span class="grp"><span class="gl">by way of</span><span class="vs">${pref.via?chip(pref.via,1):''}${alts.map(k=>chip(k)).join('')}</span></span>`;
+ if(pref.avoid.size)h+=`<span class="grp"><span class="gl">avoiding</span><span class="vs">${[...pref.avoid].map(k=>`<button type="button" class="vb sel" data-unavoid="${k}" title="Allow ${esc(ROADS[k].full)} again">${shieldHTML(k,22)}<span class="x2">×</span></button>`).join('')}</span></span>`;
+ el.innerHTML=h;const pk=!!(state.usesPk||trk.checked);document.getElementById('pkopt').hidden=!pk;
+ const n=(pref.via?1:0)+pref.avoid.size+(trk.checked?1:0);
+ ob.innerHTML=`<span class="t">route options</span>${n?`<span class="n" aria-label="${n} on">${n}</span>`:''}`;ob.hidden=!(h||pk);if(ob.hidden)state.optOpen=false;
+ pn.hidden=!state.optOpen;ob.setAttribute('aria-expanded',!!state.optOpen);
  op.hidden=!(state.route||pref.via||pref.avoid.size);
  el.querySelectorAll('[data-via]').forEach(b=>b.onclick=()=>{const k=b.dataset.via;pref.via=pref.via===k?null:k;pref.avoid.delete(k);run(true)});
  el.querySelectorAll('[data-unavoid]').forEach(b=>b.onclick=()=>{pref.avoid.delete(b.dataset.unavoid);run(true)})}
+document.getElementById('optb').onclick=()=>{state.optOpen=!state.optOpen;drawVia()};
 function bindPref(){out.querySelectorAll('[data-avoid]').forEach(b=>{const f=()=>{const k=b.dataset.avoid;pref.avoid.add(k);if(pref.via===k)pref.via=null;run(true)};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
  out.querySelectorAll('.smk[data-node]').forEach(g=>{g.onclick=()=>{const n=NODES[+g.dataset.node];focus(n.x,n.y,1.8)}})}
 const planEl2=null;const resolve=v=>{const f=find(v||'');if(!f)return null;if(f.p)return f.p;if(f.r)return roadEnds(f.r);return null};
@@ -352,7 +355,7 @@ async function run(explicit){const id=++runId;dirty=false;
  for(const k of Object.keys(SHIELD)){if(used.has(k)||pref.avoid.has(k)||(trk.checked&&ROADS[k].type==='p'))continue;
   const alt=route(A.nodes,B.nodes,trk.checked,A.cost||{},B.cost||{},{via:k,avoid:pref.avoid});if(!alt||alt.cost>legs.cost*1.25+60)continue;const g=sig(alt);if(seen.has(g))continue;seen.add(g);alts.push([k,alt.cost])}
  alts.sort((p,q)=>p[1]-q[1]);state.alts=alts.slice(0,3).map(p=>p[0]);state.usesPk=[...used].some(k=>ROADS[k].type==='p');
- const changes=legs.length-1-legs.filter(L=>L.ramp).length*0;state.drawn={legs,A,B};drawStrip();document.getElementById('sum').textContent=`${changes?changes+' change'+(changes>1?'s':''):'no changes'}${km?` · about ${Math.round(MI(km))} mi on main roads`:''}`;
+ const changes=legs.length-1-legs.filter(L=>L.ramp).length*0;state.drawn={legs,A,B};drawStrip();document.getElementById('sum').textContent=`${changes?changes+' change'+(changes>1?'s':''):'no changes'}${km?` · about ${Math.round(MI(km))} mi`:''}`;
  drawVia();
  const flat=[];legs.forEach(L=>{if(!L.ramp)flat.push(...sub(ROADS[L.road],L.t0,L.t1))});
  const motion=flat.length?'M'+flat.map(p=>p.join(' ')).join(' L'):'';

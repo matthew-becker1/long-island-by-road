@@ -79,9 +79,12 @@ await t('desktop: tapping a shield avoids that road', async () => {
 });
 await t('desktop: "by way of" chip reroutes', async () => {
   await trip(d, 'Huntington', 'Jones Beach');
+  assert.equal(await d.$eval('#optp', e => e.hidden), true, 'options start folded away');
+  await d.click('#optb'); assert.equal(await d.$eval('#optp', e => e.hidden), false);
   const chips = await d.$$('#via .vb:not(.sel)'); assert.ok(chips.length > 0, 'alternatives offered');
   const before = await d.innerHTML('#out'); await chips[0].click(); await d.waitForTimeout(500);
   assert.notEqual(await d.innerHTML('#out'), before); assert.match(await d.textContent('#opts'), /by way of/);
+  assert.match(await d.textContent('#optb'), /\d/, 'toggle shows how many options are on');
 });
 await t('desktop: typed intent "Syosset to Montauk via the LIE"', async () => {
   await d.fill('#from', 'Syosset to Montauk via the LIE'); await d.fill('#to', ''); await d.press('#from', 'Enter');

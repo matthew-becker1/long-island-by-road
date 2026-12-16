@@ -90,7 +90,18 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .strip .shb,.strip .smk{cursor:pointer;outline:none}
 .strip .shb:hover .sname,.strip .shb:focus-visible .sname{fill:#c8312b;text-decoration:line-through}
 .strip .smk:hover,.strip .smk:focus-visible{filter:url(#lift)}
-.opts[hidden],#pkopt[hidden]{display:none!important}
+.opts[hidden],#pkopt[hidden],.optp[hidden],.optb[hidden]{display:none!important}
+/* route options: one quiet line (summary + a toggle); the choices live in a small panel that opens on request */
+.opts{flex-direction:column}
+.orow{display:flex;align-items:baseline;justify-content:center;gap:18px;flex-wrap:wrap}
+.optb{font:italic 400 13px var(--f);color:var(--wt);background:none;border:0;padding:2px 0;cursor:pointer}.optb .t{text-decoration:underline dotted;text-underline-offset:3px}
+.optb:hover{color:var(--ink)}
+.optb::after{content:'';display:inline-block;width:5px;height:5px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:rotate(45deg);margin:0 0 3px 6px;transition:transform .15s}
+.optb[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:0}
+.optb .n{font-style:normal;font-weight:700;font-size:10.5px;color:var(--paper);background:var(--wt);border-radius:8px;padding:1px 5px;margin-left:5px;vertical-align:1px}
+#opts .optp{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:6px 14px;margin:8px auto 0;padding:9px 16px 10px;width:max-content;max-width:100%;box-sizing:border-box;text-align:left;background:rgba(245,241,232,.45);border-radius:6px}
+#opts .optp #via,#opts .optp .grp{display:contents}.optp .gl{color:var(--wt2)}
+.optp .vs{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}.optp #pkopt{grid-column:2}
 .grp{display:inline-flex;align-items:center;gap:3px;margin:0 8px}
 .vb{position:relative}.x2{font:400 15px var(--f);color:var(--wt);margin-left:3px;line-height:22px}
 .vb.sel{box-shadow:none;display:inline-flex;align-items:center}
@@ -148,7 +159,6 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .opts{margin-top:6px;gap:8px 22px;font:italic 400 13px/1.4 var(--f);color:var(--wt)}
 .opts>*{display:inline-flex;align-items:center;gap:4px}
 #sum{color:var(--wt2)}#sum:empty{display:none}#via:empty{display:none}
-#via{gap:20px}#via .grp{margin:0}
 .opt,.lite{margin:0;font:italic 400 13px var(--f)}
 .warn{margin:12px 0 0;font-size:13px}
 #info{margin:12px auto 0}
@@ -164,7 +174,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
  .ask .go{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
  #out{margin-top:12px;max-height:46vh;overflow-y:auto}
  .stripw{overflow:visible}
- .opts{justify-content:flex-start;text-align:left;gap:8px 18px}
+ .opts{align-items:flex-start;text-align:left;gap:0}.orow{justify-content:flex-start}#opts .optp{margin-left:0;justify-content:start}
 }
 #stage{position:relative}#credit{position:absolute;right:10px;bottom:6px;z-index:2;margin:0;font:italic 400 10.5px var(--f);color:#dfe9ec;pointer-events:auto}#credit a{color:inherit}#credit[hidden]{display:none}
 /* ---- header type + search fields: a title block, with each field captioned underneath like a printed form ---- */
@@ -204,7 +214,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
   <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button id="go" class="go" type="submit" aria-label="Show the way"><span class="ga" aria-hidden="true">→</span><span class="gx" aria-hidden="true">×</span></button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div>
+ <div id="opts" class="opts" hidden><div class="orow"><span id="sum"></span><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">route options</button></div><div id="optp" class="optp" hidden><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
