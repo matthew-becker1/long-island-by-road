@@ -128,6 +128,21 @@ await t('all place pairs: route + desktop strip + phone diagram render without e
   assert.equal(r.badN, 0, r.bad.join('\n'));
 });
 
+// ---------- narrow desktop windows ----------
+await t('narrow window: strip fits the width, then the phone diagram takes over below 960px', async () => {
+  const n = await open({ width: 1440, height: 900 });
+  const fits = () => n.evaluate(() => { const w = document.querySelector('.stripw'), s = w.querySelector('.strip');
+    return { cls: s.getAttribute('class'), over: w.scrollWidth - w.clientWidth, doc: document.documentElement.scrollWidth - innerWidth }; });
+  await trip(n, 'Syosset', 'Montauk');
+  for (const [w, mobile] of [[1440, false], [1000, false], [960, true], [700, true]]) {
+    await n.setViewportSize({ width: w, height: 800 }); await n.waitForTimeout(250);
+    const f = await fits();
+    assert.equal(f.cls.includes('cstrip'), mobile, `${w}px: ${f.cls}`);
+    assert.ok(f.over <= 1 && f.doc <= 1, `${w}px: nothing scrolls sideways`);
+  }
+  assert.deepEqual(n.errors, []); await n.screenshot({ path: shot('narrow-desktop.png') }); await n.context().close();
+});
+
 // ---------- phone ----------
 const m = await open({ width: 390, height: 844 }, true);
 await t('phone: loads with no errors', async () => { assert.deepEqual(m.errors, []); await m.screenshot({ path: shot('phone-load.png') }); });

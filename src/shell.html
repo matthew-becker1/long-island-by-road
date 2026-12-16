@@ -154,7 +154,8 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #info{margin:12px auto 0}
 /* phone: the trip runs down the screen like a line diagram on a station wall */
 .vstrip,.cstrip{display:block;margin:0 auto}
-@media (max-width:640px){
+/* keep 960px in step with NARROW in app.js: below it every browser, desktop included, gets the phone layout */
+@media (max-width:960px){
  #sound{padding:10px 14px 12px}
  .rail{grid-template-columns:auto 1fr;margin-bottom:8px}.rail .kicker{grid-column:1;text-align:left}#zoom{grid-column:2}
  .ask{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;position:relative;padding-right:40px;font-size:17px;text-align:left}
@@ -188,7 +189,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .go.x .gx{opacity:1;transform:none}
 .go.x{background:var(--ink)}
 .rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
-@media (max-width:640px){
+@media (max-width:960px){
  .rail .kicker{font-size:18px}
  .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
  .ask .fld input[type=text]{width:100%;font-size:17px}
