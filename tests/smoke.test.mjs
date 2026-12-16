@@ -15,6 +15,7 @@ const shot = n => new URL(n, OUT).pathname;
 // fake geocoder: a few known answers, one miss, one outage
 const FIX = {
   '314 3rd st, east northport': { lat: 40.8745, lon: -73.329, label: '314 3rd Street, East Northport', precision: 'address' },
+  'penn station': { lat: 40.7506, lon: -73.9935, label: 'Penn Station, Manhattan', precision: 'town' },
   '10 broadway, hicksville': { lat: 40.7684, lon: -73.5251, label: '10 Broadway, Hicksville', precision: 'address' },
 };
 let apiDown = false;
@@ -100,6 +101,13 @@ await t('desktop: address start (via /api/geocode) gets a dot, stub and miles', 
   await trip(d, '314 3rd St, East Northport', 'Robert Moses');
   const txt = await d.textContent('#out'); assert.match(txt, /314 3rd St/); assert.match(txt, /≈\d/);
   await d.screenshot({ path: shot('desktop-address.png') });
+});
+await t('desktop: a start west of the map (Penn Station) can take the LIE, even with the Cross Island and Route 110 off', async () => {
+  const r = await d.evaluate(async () => { const L = __LI; const A = await L.resolveAny('penn station', false), B = L.PL.get('Northport');
+    const go = o => (L.route(A.nodes, B.nodes, false, A.cost, {}, o) || []).map(l => l.road).filter(Boolean);
+    return { plain: go({}), noCip: go({ via: 'lie', avoid: new Set(['cip', 'ny110']) }) }; });
+  assert.equal(r.plain[0], 'lie'); assert.equal(r.noCip[0], 'lie'); assert.ok(!r.noCip.includes('cip'));
+  await trip(d, 'Penn Station', 'Northport'); assert.match(await d.textContent('#out'), /Penn Station/);
 });
 await t('desktop: unknown address says so', async () => {
   await trip(d, '99 Nowhere Lane, Atlantis', 'Montauk'); assert.match(await d.textContent('#out'), /Couldn’t|Couldn't/);
