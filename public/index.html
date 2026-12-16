@@ -213,6 +213,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .go.x .gx{opacity:1;transform:none}
 .go.x{background:var(--ink)}
 .rail .kicker,#rform{transform:translateY(var(--hd,0px));transition:transform .35s ease}
+#out,#opts{transform:translateY(var(--od,0px));transition:transform .35s ease}
 @media (max-width:960px){
  .rail .kicker{font-size:18px}
  .ask{grid-template-columns:1fr;gap:12px;width:auto;padding:0 40px 0 0}
@@ -228,7 +229,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
   <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button id="go" class="go" type="submit" aria-label="Show the way"><span class="ga" aria-hidden="true">→</span><span class="gx" aria-hidden="true">×</span></button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><div class="mbox"><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div></div></div>
+ <div id="opts" class="opts" hidden><span id="sum" class="sr" aria-live="polite"></span><div class="mbox"><button id="optb" class="optb" type="button" aria-expanded="false" aria-controls="optp">modify route</button><div id="optp" class="optp" hidden><span id="via"></span><span id="none" class="none">no other roads nearby</span><input id="truck" type="checkbox" hidden></div></div></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
@@ -440,12 +441,19 @@ function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(
 function fit(anim=true,box=LAND,pad){autoFit=true;const narrow=NARROW.matches;if(pad==null)pad=narrow?Math.max(8,W()*0.02):40;
  const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim);headFit=true;headLater(anim?480:0)}
 /* centre the title and search boxes in the open water between the top of the page and the "Long Island Sound" label.
-   Measured only after the map is fitted, so panning never makes the header jump; dropped while a route or card is showing. */
-let headD=0,headT=0,headFit=false;function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform');
- const busy=document.getElementById('out').innerHTML.trim()!==''||!document.getElementById('info').hidden;
+   Measured only after the map is fitted, so panning never makes the header jump; dropped while a route or card is showing.
+   While a route is showing the title and boxes sit at the top, and the route line (with its modify route box) is centred
+   in the water between the boxes and that label instead. */
+let headD=0,headT=0,headFit=false;function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform'),ob=document.getElementById('out'),op=document.getElementById('opts');
+ const busy=ob.innerHTML.trim()!==''||!document.getElementById('info').hidden;
  const set=d=>{hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
- if(busy){set(0);return}if(!headFit){set(headD);return}headFit=false;const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
- const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));if(!lab)return;
+ const setO=d=>{hd.style.setProperty('--od',d+'px')};
+ const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
+ const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));
+ if(busy){set(0);if(!state.route||!document.getElementById('info').hidden||!lab){setO(0);return}if(!autoFit)return;
+  const fb=fm.getBoundingClientRect().bottom-ty(fm),top=ob.getBoundingClientRect().top-ty(ob),bot=(op.hidden?ob:op).getBoundingClientRect().bottom-ty(op.hidden?ob:op),L=lab.getBoundingClientRect().top;
+  setO(Math.max(0,Math.round(fb+(L-fb-(bot-top))/2-top)));return}
+ setO(0);if(!headFit){set(headD);return}headFit=false;if(!lab)return;
  const top=kk.getBoundingClientRect().top-ty(kk),bot=fm.getBoundingClientRect().bottom-ty(fm),L=lab.getBoundingClientRect().top;
  headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
 function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
@@ -545,7 +553,6 @@ function drawVia(){const el=document.getElementById('via'),op=document.getElemen
  const add=k=>`<button type="button" class="vb" data-via="${k}" title="Take ${esc(ROADS[k].full)}" aria-label="Take ${esc(ROADS[k].full)}">${shieldHTML(k,22)}<span class="pl">+</span></button>`;
  const back=k=>`<button type="button" class="vb off" data-unavoid="${k}" title="Allow ${esc(ROADS[k].full)} again" aria-label="Allow ${esc(ROADS[k].full)} again">${shieldHTML(k,22)}<span class="pl">+</span></button>`;
  el.innerHTML=alts.map(add).join('')+[...pref.avoid].map(back).join('');
- const pk=!!(state.usesPk||trk.checked);document.getElementById('pkopt').hidden=!pk;
  document.getElementById('none').hidden=!!(alts.length||pref.avoid.size);
  const open=!!state.optOpen&&!!state.route;pn.hidden=!open;ob.setAttribute('aria-expanded',open);document.body.classList.toggle('modding',open);
  op.hidden=!(state.route||pref.via||pref.avoid.size);ob.hidden=!state.route;
