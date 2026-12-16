@@ -348,7 +348,7 @@ async function run(explicit){const id=++runId;dirty=false;
  let rCas='',rLin='';legs.forEach(L=>{if(L.ramp){rCas+=`<path class="rcase" d="${L.ramp.d}" style="stroke-width:15"/>`;rLin+=`<path class="rline" d="${L.ramp.d}" style="stroke:#5f5a54;stroke-width:6"/>`;return}
   const r=ROADS[L.road];used.add(L.road);const seg=sub(r,L.t0,L.t1);pts.push(...seg);const d='M'+seg.map(p=>p.join(' ')).join(' L');
   const ga=NODES[L.a].geo,gb=NODES[L.b].geo;if(ga&&gb)km+=KM(ga,gb);
-  rCas+=`<path class="rcase" d="${d}" style="stroke-width:${r.w+11}"/>`;rLin+=`<path class="rline" d="${d}" style="stroke:${r.color};stroke-width:${r.w+2}"/>`});
+  rCas+=`<path class="rcase" d="${d}" style="stroke-width:${r.w+8}"/>`;rLin+=`<path class="rline" d="${d}" style="stroke:${r.color};stroke-width:${r.w+2}"/>`});
  // outline first, then the coloured line, then the interchange symbols where you change roads, so the route reads cleanly over everything
  svgR=rCas+rLin+[...new Set(legs.flatMap(L=>[L.a,L.b]))].map(n=>NODES[n]&&NODES[n].marker&&markEls[NODES[n].marker]&&!markEls[NODES[n].marker].classList.contains('mkD')?markEls[NODES[n].marker].outerHTML.replace('class="mk ','class="mkc ').replace(/ tabindex="0"| role="button"/g,''):'').join('');
  // other roads worth offering: ones that give a real route, not much longer, and change the trip
@@ -399,11 +399,11 @@ function stripMap(legs,A,B){
  // lines
  const halfMark=i=>{const n=legs[i]?legs[i].a:eNode;return Object.keys(NODES[n].exits).length?chipHalf(n)+6:(i===0||i===legs.length?2:chipHalf(n)+6)};
  legs.forEach((L,i)=>{const x0=X[i],x1=X[i+1];
-  if(L.ramp){lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" stroke="${PAPER}" stroke-width="12" stroke-linecap="round"/><path d="M${x0} ${LY} L${x1} ${LY}" stroke="#5f5a54" stroke-width="5" stroke-linecap="round" ${L.ramp.one?'stroke-dasharray="4 4"':''}/>`;return}
-  const r=ROADS[L.road];lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+7}"/><path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
+  if(L.ramp){lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" stroke="${PAPER}" stroke-width="9" stroke-linecap="round"/><path d="M${x0} ${LY} L${x1} ${LY}" stroke="#5f5a54" stroke-width="5" stroke-linecap="round" ${L.ramp.one?'stroke-dasharray="4 4"':''}/>`;return}
+  const r=ROADS[L.road];lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+4}"/><path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
   // the road's shield sits on its own line where you get on; name + direction ride just above the line beside it
   {const sh=shieldAt(L.road,0,0,24),dw=dirWord(L),nmL=roadName(L.road);const mid=(x0+x1)/2,sx=mid-sh.w/2;
-  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-3}" y="${LY-14}" width="${sh.w+6}" height="28" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-28)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
+  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-2}" y="${LY-13}" width="${sh.w+4}" height="26" rx="3" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-28)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
   if(SHOWPASS){
   // interchanges passed through
   for(const on of r.nodes){if(on.t<=lo+3||on.t>=hi-3||on.n.id===L.a||on.n.id===L.b)continue;const px=x0+(on.t-L.t0)/(L.t1-L.t0)*(x1-x0);const m=markAt(on.n.id,px,LY);
@@ -446,10 +446,10 @@ function stripMapV(legs,A,B){
  let ey=null;if(B.addr||eDest){ey=YL+46;y=ey+16}else y+=16;
  const half=n=>{const N=NODES[n];return Object.keys(N.exits).length?11:2};
  legs.forEach((L,i)=>{const y0=Y[i],y1=Y[i+1];
-  if(L.ramp){lines+=`<path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(PAPER)}" stroke-width="12"/><path d="M${LX} ${y0} L${LX} ${y1}" stroke="#5f5a54" stroke-width="5" ${L.ramp.one?'stroke-dasharray="4 4"':''}/>`;return}
-  const r=ROADS[L.road];lines+=`<path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+7}"/><path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
+  if(L.ramp){lines+=`<path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(PAPER)}" stroke-width="9"/><path d="M${LX} ${y0} L${LX} ${y1}" stroke="#5f5a54" stroke-width="5" ${L.ramp.one?'stroke-dasharray="4 4"':''}/>`;return}
+  const r=ROADS[L.road];lines+=`<path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+4}"/><path d="M${LX} ${y0} L${LX} ${y1}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
   const mid=(y0+y1)/2,sh=shieldAt(L.road,0,0,22);
-  labs+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dirWord(L)}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${LX-sh.w/2-3}" y="${mid-13}" width="${sh.w+6}" height="26" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,LX,mid,22).s}${XB(LX+sh.w/2+3,mid-13)}<text x="${LX+sh.w/2+12}" y="${mid-1}" class="sname">${esc(roadName(L.road))}</text><text x="${LX+sh.w/2+12}" y="${mid+14}" class="sdir">${dirWord(L)}</text></g>`});
+  labs+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dirWord(L)}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${LX-sh.w/2-2}" y="${mid-12}" width="${sh.w+4}" height="24" rx="3" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,LX,mid,22).s}${XB(LX+sh.w/2+3,mid-13)}<text x="${LX+sh.w/2+12}" y="${mid-1}" class="sname">${esc(roadName(L.road))}</text><text x="${LX+sh.w/2+12}" y="${mid+14}" class="sdir">${dirWord(L)}</text></g>`});
  const jn=[legs[0].a,...legs.map(L=>L.b)];
  jn.forEach((n,i)=>{const N=NODES[n],cy=Y[i];const inR=i>0?[...legs.slice(0,i)].reverse().find(L=>!L.ramp)?.road:null,outR=legs.slice(i).find(L=>!L.ramp)?.road;
   const edge=(i===0&&(A.addr||sDest))||(i===jn.length-1&&(B.addr||eDest));let m=exitChip(n,inR,outR,LX,cy);if(m&&!m.road&&edge)m=null;
@@ -480,7 +480,7 @@ function stripCompass(legs,A,B,W){W=W||Math.min(out.clientWidth||360,520);const 
  const bw=W-140,bh=Math.max(130,Math.min(300,(innerHeight||800)*.46-140));const s=Math.min(bw/Math.max(.01,maxx-minx),bh/Math.max(.01,maxy-miny),170);
  const ox=70+(bw-(maxx-minx)*s)/2-minx*s,oy=60-miny*s;const Q=pts.map(p=>[ox+p[0]*s,oy+p[1]*s]);
  const rw=L=>L.ramp?5:ROADS[L.road].w,rc=L=>L.ramp?'#5f5a54':ROADS[L.road].color;
- for(const pass of [0,1])legs.forEach((L,i)=>{const w=pass?rw(L):rw(L)+7,e=w/2,[a,b]=[Q[i],Q[i+1]];const r=a[1]===b[1]?[Math.min(a[0],b[0])-e,a[1]-w/2,Math.abs(b[0]-a[0])+2*e,w]:[a[0]-w/2,Math.min(a[1],b[1])-e,w,Math.abs(b[1]-a[1])+2*e];
+ for(const pass of [0,1])legs.forEach((L,i)=>{const w=pass?rw(L):rw(L)+4,e=pass?w/2:rw(L)/2+2,[a,b]=[Q[i],Q[i+1]];const r=a[1]===b[1]?[Math.min(a[0],b[0])-e,a[1]-w/2,Math.abs(b[0]-a[0])+2*e,w]:[a[0]-w/2,Math.min(a[1],b[1])-e,w,Math.abs(b[1]-a[1])+2*e];
   els.line+=`<rect x="${r[0].toFixed(1)}" y="${r[1].toFixed(1)}" width="${r[2].toFixed(1)}" height="${r[3].toFixed(1)}" style="fill:${VC(pass?rc(L):PAPER)}"/>`;if(!pass)take([r[0],r[1],r[0]+r[2],r[1]+r[3]])});
  // exit chips (or rings) where you change
  const jn=[legs[0].a,...legs.map(L=>L.b)];const CH=[];
@@ -501,7 +501,7 @@ function stripCompass(legs,A,B,W){W=W||Math.min(out.clientWidth||360,520);const 
  if(A.addr)endDot(Q[0],[-d0[0],-d0[1]],shortName(A.name),miles(A),0);else if(sDest)endTag(Q[0],[-d0[0],-d0[1]],A.name);
  // north–south roads: shield on the line, name beside, tiny direction under it
  legs.forEach((L,i)=>{if(L.ramp)return;const a=Q[i],b=Q[i+1];if(a[1]===b[1])return;const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],sh=shieldAt(L.road,0,0,22),dw=dirWord(L).toUpperCase();
-  const sb=[m[0]-sh.w/2-4,m[1]-14,m[0]+sh.w/2+4,m[1]+14];els.top+=`<g class="shb" data-avoid="${L.road}"><title>${esc(ROADS[L.road].full)} · tap to take it off the route</title><rect x="${sb[0]+1}" y="${sb[1]+1}" width="${sh.w+6}" height="26" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,m[0],m[1],22).s}${XB(m[0]+sh.w/2+3,m[1]-13)}</g>`;take(sb);
+  const sb=[m[0]-sh.w/2-4,m[1]-14,m[0]+sh.w/2+4,m[1]+14];els.top+=`<g class="shb" data-avoid="${L.road}"><title>${esc(ROADS[L.road].full)} · tap to take it off the route</title><rect x="${m[0]-sh.w/2-2}" y="${m[1]-12}" width="${sh.w+4}" height="24" rx="3" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,m[0],m[1],22).s}${XB(m[0]+sh.w/2+3,m[1]-13)}</g>`;take(sb);
   const nm=roadName(L.road),nw=mtw(nm,13,'bold');for(const side of [1,-1]){const x=side>0?m[0]+sh.w/2+10:m[0]-sh.w/2-10-nw;const r=[x-2,m[1]-16,x+nw+2,m[1]+14];if(free(r)){els.lab+=`<text x="${x}" y="${m[1]-3}" class="sname">${esc(nm)}</text><text x="${side>0?x:x+nw}" y="${m[1]+10}" class="scap" text-anchor="${side>0?'start':'end'}">${dw}</text>`;take(r);break}}});
  // place names: on the outside of a corner; straight through, above and reading forward
  jn.forEach((n,i)=>{const N=NODES[n];let name=N.names[0]||'';if(i===0&&!A.addr&&!sDest&&!name)name=A.name;if(i===jn.length-1&&!B.addr&&!eDest&&!name)name=B.name;if(!name||(i===0&&(A.addr||sDest)&&!N.names[0])||(i===jn.length-1&&(eDest||B.addr)&&!N.names[0]))return;if(i===jn.length-1&&eDest)return;
@@ -516,7 +516,7 @@ function stripCompass(legs,A,B,W){W=W||Math.min(out.clientWidth||360,520);const 
   for(const cx of cands){const rr=[cx-hw-2,lt-40,cx+hw+2,lt-4];if(free(rr)){put(cx,lt-17,lt-31);take(rr);return}}
   for(const cx of cands){const rr=[cx-hw-2,lb+4,cx+hw+2,lb+42];if(free(rr)){put(cx,lb+17,lb+38);take(rr);return}}
   // no room above or below: the shield sits on its own line (north-up already says which way)
-  {const cx=(lo+hi)/2;els.top+=`<g class="shb" data-avoid="${L.road}"><title>${esc(ROADS[L.road].full)} · tap to take it off the route</title><rect x="${cx-sh.w/2-3}" y="${a[1]-13}" width="${sh.w+6}" height="26" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,cx,a[1],22).s}${XB(cx+sh.w/2+3,a[1]-13)}</g>`}});
+  {const cx=(lo+hi)/2;els.top+=`<g class="shb" data-avoid="${L.road}"><title>${esc(ROADS[L.road].full)} · tap to take it off the route</title><rect x="${cx-sh.w/2-2}" y="${a[1]-12}" width="${sh.w+4}" height="24" rx="3" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,cx,a[1],22).s}${XB(cx+sh.w/2+3,a[1]-13)}</g>`}});
  const pad=8,y0=Math.floor(minY-pad),H=Math.ceil(maxY-minY+2*pad);
  return {s:`<svg class="strip cstrip" viewBox="0 ${y0} ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Route diagram">${els.line}${els.top}${els.lab}</svg>`}}
 
