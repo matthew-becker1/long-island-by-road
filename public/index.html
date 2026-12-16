@@ -129,7 +129,7 @@ text{pointer-events:none}
 .hit{fill:none;stroke:transparent;stroke-width:22;pointer-events:stroke;cursor:pointer}
 .mk,.dest{cursor:pointer;outline:none}
 .dest:hover rect{stroke:#fff;stroke-width:1.5}
-#hov{pointer-events:none}.hovp circle{fill:var(--ink);opacity:.12}.hovp.end circle{fill:#c8312b}.hovp circle.ring{fill:none;stroke:var(--ink);stroke-width:2.5;opacity:.9}.hovp.end circle.ring{stroke:#c8312b}
+#hov{pointer-events:none}
 .mk:focus-visible,.dest:focus-visible{filter:url(#lift)}
 .l-ex,.l-pl,.l-town,.l-wsm{transition:opacity .25s}
 body[data-z="0"] .l-ex,body[data-z="0"] .l-pl,body[data-z="0"] .l-town,body[data-z="0"] .l-wsm{opacity:0}
@@ -139,7 +139,7 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 #route .rcase{stroke:var(--ink);stroke-width:14}
 #route .mkc{pointer-events:none}
 #route .car{fill:#fff;stroke:var(--ink);stroke-width:2.5}
-.pin{fill:var(--ink);stroke:#fff;stroke-width:3}.pin.end{fill:#c8312b}.pinx{cursor:pointer}.pinx circle{fill:var(--ink);stroke:#fff;stroke-width:2.5;transition:r .12s}.pinx.end circle{fill:#c8312b}.pinx path{stroke:#fff;stroke-width:1.8;stroke-linecap:round}.pinx:hover circle{r:11}
+.pin{fill:var(--ink);stroke:#fff;stroke-width:3}.pin.end{fill:#c8312b}.pinx{cursor:pointer}.pinx circle{fill:var(--ink);stroke:#fff;stroke-width:2;transition:r .12s}.pinx.end circle{fill:#c8312b}.pinx path{stroke:#fff;stroke-width:1.6;stroke-linecap:round}.pinx:hover circle{r:9.5}.endm,.hovp{pointer-events:none}.endm .ol,.hovp .ol{fill:none;stroke:var(--ink);stroke-width:2.5}.endm.end .ol,.hovp.end .ol{stroke:#c8312b}.endm .dot{fill:var(--ink);stroke:#fff;stroke-width:2}.endm.end .dot{fill:#c8312b}.hovp{opacity:.55}.hovp .dot{fill:none}
 .stub{stroke:var(--ink);stroke-width:2.5;stroke-dasharray:3 4;stroke-linecap:round}
 .youl{font:700 12px var(--f);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--paper);stroke-width:4px}
 .ping{fill:none;stroke:#c8312b;stroke-width:3;animation:ping 1.1s ease-out 2}
@@ -505,7 +505,7 @@ function preview(el){let key=null,name=null,n=null;
  if(el&&el.classList.contains('mk')){n=MARK[el.dataset.m];name=placeOf(n)}else if(el&&el.classList.contains('dest')){name=el.dataset.d;n=(DESTS[name]||[])[0]}
  let which=null;if(name&&n){const f=fIn.value.trim(),t=tIn.value.trim();if(!same(f,name)&&!same(t,name))which=f?'to':'from'}
  if(which)key=n.id+which;if(key===hovKey)return which;hovKey=key;
- hovG.innerHTML=which?`<g class="hovp${which==='to'?' end':''}" data-x="${n.x}" data-y="${n.y}" transform="translate(${n.x} ${n.y}) scale(${1/V.k})"><circle r="15"/><circle r="15" class="ring"/></g>`:'';return which}
+ hovG.innerHTML=which?endMark([n.x,n.y],n.id,which,'hovp'):'';return which}
 function hover(e){if(drag)return;const el=target(e);const which=preview(el);if(!el){tip.hidden=true;if(hoverR&&!state.spot){unspot()}hoverR=null;svg.style.cursor='';return}
  svg.style.cursor='pointer';let label='';
  if(el.classList.contains('hit')){const k=el.dataset.r;label=`${ROADS[k].full}`;if(!state.route&&!state.spot&&hoverR!==k){spot(k,true)}hoverR=k}
@@ -567,11 +567,24 @@ function unpick(which){runId++;(which==='from'?fIn:tIn).value='';clearRoute();st
 /* the × beside a pin keeps the same size on screen at any zoom */
 /* each end of the trip is a pin with an × in it: the start dark, the end red. Clicking the pin takes that end off.
    It keeps the same size on screen at any zoom. */
-const XPIN=(p,which)=>`<g class="pinx${which==='to'?' end':''}" data-end="${which}" data-x="${p[0]}" data-y="${p[1]}" transform="translate(${p[0]} ${p[1]}) scale(${1/V.k})" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><circle r="9"/><path d="M-3 -3L3 3M3 -3L-3 3"/></g>`;
-const sizeX=()=>world.querySelectorAll('.pinx,.hovp').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${1/V.k})`));
+/* the outline drawn around an end: it hugs the interchange symbol (or a small dot where there is none),
+   so exit numbers and names under it stay readable */
+const markBox=(p,id)=>{const n=id!=null?NODES[id]:null;const b=n&&n.marker&&MARKPRIM[n.marker]?primBox(MARKPRIM[n.marker]):null;return b||[p[0]-5,p[1]-5,10,10]};
+function endMark(p,id,which,cls){const [x,y,w,h]=markBox(p,id),pd=5,dot=!(id!=null&&NODES[id].marker);
+ return `<g class="${cls}${which==='to'?' end':''}">${dot?`<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="5"/>`:''}<rect class="ol" x="${x-pd}" y="${y-pd}" width="${w+pd*2}" height="${h+pd*2}" rx="${Math.min(w,h)/2+pd}" vector-effect="non-scaling-stroke"/></g>`}
+/* each end of the trip: an outline (dark for the start, red for the end) and a small × just off its top right corner
+   that takes that end off. The × keeps the same size on screen at any zoom. */
+function XPIN(p,which,id){const [x,y,w,h]=markBox(p,id),pd=5;const b=[x-pd,y-pd,x+w+pd,y+h+pd];
+ return endMark(p,id,which,'endm')+`<g class="pinx${which==='to'?' end':''}" data-end="${which}" data-b="${b.join(',')}" role="button" aria-label="Remove ${which==='from'?'start':'destination'}"><circle r="7.5"/><path d="M-2.6 -2.6L2.6 2.6M2.6 -2.6L-2.6 2.6"/></g>`}
+/* the × sits just off a corner of its outline, on whichever corner covers no label, number or symbol at this zoom */
+let BOXES=null;const boxes=()=>BOXES||(BOXES=[...art.querySelectorAll('text,.sh,.mk,.dest')].map(e=>{try{const b=e.getBBox();return b.width?[b.x,b.y,b.x+b.width,b.y+b.height]:null}catch(_){return null}}).filter(Boolean));
+function sizeX(){const sc=NARROW.matches&&V.k<0.4?0.75:1,k=V.k/sc,r=10/k;for(const g of world.querySelectorAll('.pinx')){const [x0,y0,x1,y1]=g.dataset.b.split(',').map(Number);
+ const C=[[x1+r*.75,y0-r*.75],[x0-r*.75,y0-r*.75],[x1+r*.75,y1+r*.75],[x0-r*.75,y1+r*.75]];
+ const hit=([cx,cy])=>boxes().some(([a,b,c,d])=>cx+r>a&&cx-r<c&&cy+r>b&&cy-r<d&&!(a>=x0-1&&c<=x1+1&&b>=y0-1&&d<=y1+1));
+ const [cx,cy]=C.find(c=>!hit(c))||C[0];g.setAttribute('transform',`translate(${cx} ${cy}) scale(${1/k})`)}}
 /* pins for ends chosen without a trip yet */
 function endPins(){pinsG.innerHTML='';for(const [i,which] of [[fIn,'from'],[tIn,'to']]){const p=exact(i.value);if(!p||!p.nodes.length)continue;const n=NODES[p.nodes[0]];
- pinsG.insertAdjacentHTML('beforeend',XPIN([n.x,n.y],which))}}
+ pinsG.insertAdjacentHTML('beforeend',XPIN([n.x,n.y],which,n.id))}sizeX()}
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
@@ -658,7 +671,7 @@ async function run(explicit){const id=++runId;dirty=false;
  const a=NODES[startN],b=NODES[endN];const pa=A.addr?A.addr.pt:[a.x,a.y],pb=B.addr?B.addr.pt:[b.x,b.y];
  const stub=(p,n)=>Math.hypot(p[0]-n.x,p[1]-n.y)>3?`<line class="stub" x1="${p[0]}" y1="${p[1]}" x2="${n.x}" y2="${n.y}"/>`:'';
 
- pinsG.innerHTML=stub(pa,a)+stub(pb,b)+XPIN(pa,'from')+XPIN(pb,'to');
+ pinsG.innerHTML=stub(pa,a)+stub(pb,b)+XPIN(pa,'from',A.addr?null:startN)+XPIN(pb,'to',B.addr?null:endN);sizeX();
  fit()}
 
 /* ---------- the trip as a strip map: the map's own lines, exits and interchange symbols, laid out horizontally ---------- */
