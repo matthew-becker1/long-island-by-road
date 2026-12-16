@@ -94,18 +94,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 /* modify route: one quiet toggle under the trip. Open, each road on the trip gets a × and the box offers roads to add with a + */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 #opts.opts{display:flex;flex-direction:column;align-items:center;gap:0}
-.optb{font:italic 400 13px var(--f);color:var(--wt);background:none;border:0;padding:2px 0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.optb{font:700 10.5px/1 var(--f);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--wt);background:none;border:0;padding:6px 4px;cursor:pointer;display:inline-flex;align-items:center;gap:10px}
 .optb:hover,.optb[aria-expanded=true]{color:var(--ink)}
-.optb::after{content:'';display:inline-block;width:5px;height:5px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:rotate(45deg);margin:0 0 3px 7px;transition:transform .15s}
-.optb[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:0}
-#opts .optp{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 16px;margin:8px auto 0;padding:8px 14px;max-width:100%;box-sizing:border-box;background:rgba(245,241,232,.45);border-radius:6px}
-#opts .optp #via{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
-.optp .vb{display:inline-flex;align-items:center;gap:3px;padding:2px}.optp .vb.off svg{opacity:.45}
-.optp .pl{font:700 14px/1 var(--f);color:var(--wt);width:15px;height:15px;border-radius:50%;background:var(--paper);display:inline-flex;align-items:center;justify-content:center;margin-left:-6px;margin-top:-18px;box-shadow:0 0 0 1px var(--wt)}
-.optp .vb:hover .pl{background:var(--wt);color:var(--paper)}
-.none{font:italic 400 13px var(--f);color:var(--wt2)}.none[hidden]{display:none}
+.optb::after{content:'';margin-left:3px;width:4px;height:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s ease}
+.optb[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+#opts .optp{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 18px;margin:6px auto 0;padding:10px 16px;max-width:100%;box-sizing:border-box;background:rgba(245,241,232,.38);border:1px solid rgba(63,106,122,.14);border-radius:10px}
+#opts .optp #via{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap}
+.optp .vb{position:relative;display:inline-flex;align-items:center;padding:4px 7px 2px 2px;border-radius:5px;transition:transform .12s ease}
+.optp .vb:hover{transform:translateY(-1px)}.optp .vb.off svg{opacity:.4;filter:grayscale(1)}
+.optp .pl{position:absolute;top:-3px;right:-2px;width:14px;height:14px;border-radius:50%;box-sizing:border-box;background:var(--paper);border:1px solid var(--wt);color:transparent;font-size:0;--c:var(--wt);background-image:linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c));background-size:6px 1.4px,1.4px 6px;background-position:center;background-repeat:no-repeat;transition:background-color .12s}
+.optp .vb:hover .pl{background-color:var(--wt);--c:var(--paper)}
+#opts .none{font:400 12px var(--f);font-style:normal;color:var(--wt2)}.none[hidden]{display:none}
+#opts .opt{display:inline-flex;align-items:center;gap:6px;margin:0;padding-left:18px;border-left:1px solid rgba(63,106,122,.18);font:400 12px var(--f);font-style:normal;color:var(--wt)}
+#opts .opt input{margin:0}
 .strip .sx{display:none;pointer-events:none}.modding .strip .sx{display:inline;pointer-events:auto;cursor:pointer}
-.strip .sx circle{fill:var(--paper);stroke:#c8312b;stroke-width:1.2}.strip .sx path{stroke:#c8312b;stroke-width:1.6;stroke-linecap:round}
+.strip .sx circle{fill:var(--paper);stroke:#c8312b;stroke-width:1;transition:fill .12s}.strip .sx path{stroke:#c8312b;stroke-width:1.4;stroke-linecap:round}
 .modding .strip .shb:hover .sx circle{fill:#c8312b}.modding .strip .shb:hover .sx path{stroke:#fff}
 .strip{overflow:visible}
 .modding .stripw{padding-top:18px;margin-top:-10px}
@@ -546,7 +549,7 @@ function drawVia(){const el=document.getElementById('via'),op=document.getElemen
  el.querySelectorAll('[data-unavoid]').forEach(b=>b.onclick=()=>{pref.avoid.delete(b.dataset.unavoid);run(true)})}
 document.getElementById('optb').onclick=()=>{state.optOpen=!state.optOpen;drawVia()};
 /* the × that shows on each road of the trip while modifying the route (tapping the shield removes that road) */
-const XB=(x,y)=>`<g class="sx" aria-hidden="true"><circle cx="${x}" cy="${y}" r="7.5"/><path d="M${x-3} ${y-3}L${x+3} ${y+3}M${x+3} ${y-3}L${x-3} ${y+3}"/></g>`;
+const XB=(x,y)=>`<g class="sx" aria-hidden="true"><circle cx="${x}" cy="${y}" r="6.5"/><path d="M${x-2.4} ${y-2.4}L${x+2.4} ${y+2.4}M${x+2.4} ${y-2.4}L${x-2.4} ${y+2.4}"/></g>`;
 function bindPref(){out.querySelectorAll('[data-avoid]').forEach(b=>{const f=()=>{const k=b.dataset.avoid;pref.avoid.add(k);if(pref.via===k)pref.via=null;run(true)};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
  out.querySelectorAll('.smk[data-node]').forEach(g=>{g.onclick=()=>{const n=NODES[+g.dataset.node];focus(n.x,n.y,1.8)}})}
 const planEl2=null;const resolve=v=>{const f=find(v||'');if(!f)return null;if(f.p)return f.p;if(f.r)return roadEnds(f.r);return null};
@@ -641,7 +644,7 @@ function stripMap(legs,A,B){
   const r=ROADS[L.road];lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+7}"/><path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
   // the road's shield sits on its own line where you get on; name + direction ride just above the line beside it
   {const sh=shieldAt(L.road,0,0,24),dw=dirWord(L),nmL=roadName(L.road);const mid=(x0+x1)/2,sx=mid-sh.w/2;
-  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-3}" y="${LY-14}" width="${sh.w+6}" height="28" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-29)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
+  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-3}" y="${LY-14}" width="${sh.w+6}" height="28" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-28)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
   if(SHOWPASS){
   // interchanges passed through
   for(const on of r.nodes){if(on.t<=lo+3||on.t>=hi-3||on.n.id===L.a||on.n.id===L.b)continue;const px=x0+(on.t-L.t0)/(L.t1-L.t0)*(x1-x0);const m=markAt(on.n.id,px,LY);

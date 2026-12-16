@@ -308,7 +308,7 @@ function drawVia(){const el=document.getElementById('via'),op=document.getElemen
  el.querySelectorAll('[data-unavoid]').forEach(b=>b.onclick=()=>{pref.avoid.delete(b.dataset.unavoid);run(true)})}
 document.getElementById('optb').onclick=()=>{state.optOpen=!state.optOpen;drawVia()};
 /* the × that shows on each road of the trip while modifying the route (tapping the shield removes that road) */
-const XB=(x,y)=>`<g class="sx" aria-hidden="true"><circle cx="${x}" cy="${y}" r="7.5"/><path d="M${x-3} ${y-3}L${x+3} ${y+3}M${x+3} ${y-3}L${x-3} ${y+3}"/></g>`;
+const XB=(x,y)=>`<g class="sx" aria-hidden="true"><circle cx="${x}" cy="${y}" r="6.5"/><path d="M${x-2.4} ${y-2.4}L${x+2.4} ${y+2.4}M${x+2.4} ${y-2.4}L${x-2.4} ${y+2.4}"/></g>`;
 function bindPref(){out.querySelectorAll('[data-avoid]').forEach(b=>{const f=()=>{const k=b.dataset.avoid;pref.avoid.add(k);if(pref.via===k)pref.via=null;run(true)};b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
  out.querySelectorAll('.smk[data-node]').forEach(g=>{g.onclick=()=>{const n=NODES[+g.dataset.node];focus(n.x,n.y,1.8)}})}
 const planEl2=null;const resolve=v=>{const f=find(v||'');if(!f)return null;if(f.p)return f.p;if(f.r)return roadEnds(f.r);return null};
@@ -403,7 +403,7 @@ function stripMap(legs,A,B){
   const r=ROADS[L.road];lines+=`<path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(PAPER)}" stroke-width="${r.w+7}"/><path d="M${x0} ${LY} L${x1} ${LY}" style="stroke:${VC(r.color)}" stroke-width="${r.w}"/>`;
   // the road's shield sits on its own line where you get on; name + direction ride just above the line beside it
   {const sh=shieldAt(L.road,0,0,24),dw=dirWord(L),nmL=roadName(L.road);const mid=(x0+x1)/2,sx=mid-sh.w/2;
-  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-3}" y="${LY-14}" width="${sh.w+6}" height="28" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-29)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
+  tops+=`<g class="shb" data-avoid="${L.road}" role="button" tabindex="0" aria-label="${esc(r.full)}, ${dw}. Avoid this road."><title>${esc(r.full)} · tap to take it off the route</title><rect x="${sx-3}" y="${LY-14}" width="${sh.w+6}" height="28" rx="4" style="fill:${VC(PAPER)}"/>${shieldAt(L.road,mid,LY,24).s}${XB(mid,LY-Math.max(r.w/2,14)-28)}<text x="${mid}" y="${LY-Math.max(r.w/2,14)-6}" text-anchor="middle" class="sname">${esc(nmL)}</text><text x="${mid}" y="${LY+25}" text-anchor="middle" class="sdir">${dw}</text></g>`}
   if(SHOWPASS){
   // interchanges passed through
   for(const on of r.nodes){if(on.t<=lo+3||on.t>=hi-3||on.n.id===L.a||on.n.id===L.b)continue;const px=x0+(on.t-L.t0)/(L.t1-L.t0)*(x1-x0);const m=markAt(on.n.id,px,LY);
