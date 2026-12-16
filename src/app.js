@@ -191,38 +191,45 @@ let V={k:1,x:0,y:0};
 let autoFit=true;
 const W=()=>svg.clientWidth,H=()=>svg.clientHeight;
 function apply(){world.setAttribute('transform',`translate(${V.x} ${V.y}) scale(${V.k})`);const k=V.k;
- document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%'}
+ document.body.dataset.z=k<0.5?'0':k<0.75?'1':k<1.3?'2':'3';document.getElementById('zr').textContent=Math.round(k*100)+'%';if(!autoFit)headTop()}
 // Whole island, edge to edge. On a narrow screen the margins shrink and the island sits high, so the spare height
 // goes to the ocean below instead of a band of empty Sound above.
 function fit(anim=true,box=LAND,pad){autoFit=true;const narrow=NARROW.matches;if(pad==null)pad=narrow?Math.max(8,W()*0.02):40;
  const k=Math.min((W()-pad*2)/box.w,(H()-pad*2)/box.h);const x=(W()-box.w*k)/2-box.x*k,y=pad+(H()-pad*2-box.h*k)*(narrow?0.2:0.5)-box.y*k;go({k,x,y},anim);headFit=true;headLater(anim?480:0)}
 /* centre the title and search boxes in the open water between the top of the page and the "Long Island Sound" label.
-   Measured only after the map is fitted, so panning never makes the header jump; dropped while a route or card is showing.
+   Measured only after the map is fitted; dropped back to the top while a route or card is showing, or once the map is zoomed or panned.
    While a route is showing the title and boxes sit at the top, and the route line (with its modify route box) is centred
    in the water between the boxes and that label instead. */
-let headD=0,headT=0,headFit=false;function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform'),ob=document.getElementById('out'),op=document.getElementById('opts');
+let headD=0,headT=0,headFit=false;
+const setHd=d=>{const hd=document.getElementById('sound');hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
+/* zoomed or panned by hand: the header and route line go back to the top of the page so they stay clear of the map */
+const headTop=()=>{const hd=document.getElementById('sound');if(hd.classList.contains('lifted'))setHd(0);if(parseFloat(hd.style.getPropertyValue('--od'))>0)hd.style.setProperty('--od','0px')};
+function centerHead(){const hd=document.getElementById('sound'),kk=hd.querySelector('.kicker'),fm=document.getElementById('rform'),ob=document.getElementById('out'),op=document.getElementById('opts');
  const busy=ob.innerHTML.trim()!==''||!document.getElementById('info').hidden;
- const set=d=>{hd.style.setProperty('--hd',d+'px');hd.classList.toggle('lifted',d>0)};
+ const set=setHd;
  const setO=d=>{hd.style.setProperty('--od',d+'px')};
  const ty=e=>new DOMMatrix(getComputedStyle(e).transform).m42;
  const lab=[...document.querySelectorAll('#map text')].find(t=>/^\s*Long Island Sound\s*$/i.test(t.textContent));
- if(busy){set(0);if(!state.route||!document.getElementById('info').hidden||!lab){setO(0);return}if(!autoFit)return;
+ if(busy){set(0);if(!state.route||!document.getElementById('info').hidden||!lab){setO(0);return}if(!autoFit){setO(0);return}
   const fb=fm.getBoundingClientRect().bottom-ty(fm),top=ob.getBoundingClientRect().top-ty(ob),bot=(op.hidden?ob:op).getBoundingClientRect().bottom-ty(op.hidden?ob:op),L=lab.getBoundingClientRect().top;
   setO(Math.max(0,Math.round(fb+(L-fb-(bot-top))/2-top)));return}
- setO(0);if(!headFit){set(headD);return}headFit=false;if(!lab)return;
+ setO(0);if(!autoFit){set(0);return}if(!headFit){set(headD);return}headFit=false;if(!lab)return;
  const top=kk.getBoundingClientRect().top-ty(kk),bot=fm.getBoundingClientRect().bottom-ty(fm),L=lab.getBoundingClientRect().top;
  headD=Math.max(0,Math.round((L-(bot-top))/2-top));set(headD)}
 function headLater(ms){clearTimeout(headT);headT=setTimeout(centerHead,Math.max(ms,animEnd-performance.now()+40))}
 let raf=null,animEnd=0;function go(T,anim=true){if(!anim||matchMedia('(prefers-reduced-motion: reduce)').matches){V=T;apply();return}cancelAnimationFrame(raf);const S={...V},t0=performance.now(),D=420;animEnd=t0+D;const step=now=>{let u=Math.min(1,(now-t0)/D);u=1-Math.pow(1-u,3);V={k:S.k+(T.k-S.k)*u,x:S.x+(T.x-S.x)*u,y:S.y+(T.y-S.y)*u};apply();if(u<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step)}
-function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r},anim)}
+/* once zoomed in past the whole island, the Sound above the land is locked off: zooming or dragging by hand
+   can't pull the land down and open a band of empty water under the header */
+function lockTop(T){const top=LAND.y*T.k+T.y;if(top>0&&LAND.w*T.k>W())T.y-=top;return T}
+function zoomAt(f,cx,cy,anim){autoFit=false;const k=Math.max(0.15,Math.min(8,V.k*f));const r=k/V.k;go(lockTop({k,x:cx-(cx-V.x)*r,y:cy-(cy-V.y)*r}),anim)}
 function focus(x,y,k=1.6){autoFit=false;go({k,x:W()/2-x*k,y:H()/2-y*k})}
 function focusBox(pts){autoFit=false;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const b={x:Math.min(...xs)-60,y:Math.min(...ys)-80,w:Math.max(...xs)-Math.min(...xs)+120,h:Math.max(...ys)-Math.min(...ys)+160};const side=0;const top=24,bottom=56;let k=Math.min((W()-side-60)/b.w,(H()-top-bottom)/b.h,2.2);go({k,x:side+(W()-side-b.w*k)/2-b.x*k,y:top+((H()-top-bottom)-b.h*k)/2-b.y*k})}
 svg.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0022));zoomAt(f,e.offsetX,e.offsetY,false)},{passive:false});
 const ptrs=new Map();let drag=null,moved=0;
 svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,vx:V.x,vy:V.y};else if(ptrs.size===2){const [a,b]=[...ptrs.values()];drag={pinch:Math.hypot(a.x-b.x,a.y-b.y),k:V.k,vx:V.x,vy:V.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}});
 svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)){hover(e);return}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!drag)return;
- if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V={k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r};apply();autoFit=false;moved=99;return}
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){autoFit=false;V.x=drag.vx+dx;V.y=drag.vy+dy;apply();svg.classList.add('dragging')}});
+ if(ptrs.size===2&&drag.pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const k=Math.max(0.15,Math.min(8,drag.k*d/drag.pinch));const r=k/drag.k;const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;V=lockTop({k,x:cx-(drag.cx-drag.vx)*r,y:cy-(drag.cy-drag.vy)*r});apply();autoFit=false;moved=99;return}
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));if(moved>4){autoFit=false;V=lockTop({k:V.k,x:drag.vx+dx,y:drag.vy+dy});apply();svg.classList.add('dragging')}});
 const end=e=>{ptrs.delete(e.pointerId);if(ptrs.size===0){drag=null;svg.classList.remove('dragging')}else if(ptrs.size===1){const [a]=[...ptrs.values()];drag={x:a.x,y:a.y,vx:V.x,vy:V.y}}};
 svg.addEventListener('pointerup',e=>{const was=moved;end(e);if(was<=4)click(e)});svg.addEventListener('pointercancel',end);
 svg.addEventListener('dblclick',e=>{e.preventDefault();zoomAt(1.8,e.offsetX,e.offsetY,true)});
@@ -285,9 +292,6 @@ function find(q){q=q.trim().toLowerCase();if(!q)return null;for(const [k,p] of P
  const m=q.match(/^(lie|i-?495|nsp|northern state|ssp|southern state|sunrise|ny ?27)\s*(?:exit\s*)?([0-9]+[a-z]?)$/);if(m){const key={lie:'lie','i495':'lie','i-495':'lie',nsp:'nsp','northern state':'nsp',ssp:'ssp','southern state':'ssp',sunrise:'ny27','ny27':'ny27','ny 27':'ny27'}[m[1]];const num=m[2].toUpperCase();
   for(const n of NODES)if(n.exits[key]===num)return {p:{name:`${ROADS[key].short} exit ${num}`,nodes:[n.id]}};const f=(FAINT[key]||[]).find(e=>e.n===num);if(f){const r=ROADS[key];const pt=sub(r,f.t,f.t)[0];return {pt,label:`${ROADS[key].full} exit ${num}`}}}
  for(const [k,p] of PL)if(k.toLowerCase().startsWith(q))return {p};for(const [k,p] of PL)if(k.toLowerCase().includes(q))return {p};for(const k in ROADS)if(ROADS[k].full.toLowerCase().includes(q))return {r:k};return null}
-const doFindV=v=>{const f=find(v);if(!f){openCard(`<span class="warn">“${esc(v)}” isn’t on this map. Add a destination to route from an address.</span>`);return}
- if(f.r){roadCard(f.r);focusBox(ROADS[f.r].pts)}else if(f.pt){focus(f.pt[0],f.pt[1],2);flash(f.pt,f.label)}else{const n=NODES[f.p.nodes[0]];focus(n.x,n.y,1.8);f.p.kind==='Destination'?destCard(f.p.name):nodeCard(n);flash([n.x,n.y])}};
-function flash(pt){pinsG.innerHTML=`<circle class="ping" cx="${pt[0]}" cy="${pt[1]}" r="10"/>`;setTimeout(()=>{if(!state.route)pinsG.innerHTML=''},2200)}
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
@@ -341,7 +345,7 @@ async function run(explicit){const id=++runId;dirty=false;
  if(!tIn.value.trim()&&/\s+to\s+/i.test(fIn.value)){const [x,...y]=fIn.value.split(/\s+to\s+/i);fIn.value=x;tIn.value=y.join(' to ')}
  const I1=intent(fIn.value),I2=intent(tIn.value);const tk=I1.v.toLowerCase()+'|'+I2.v.toLowerCase();if(state.trip&&tk!==state.trip&&tk.split('|').sort().join('|')!==state.trip.split('|').sort().join('|')){pref.via=null;pref.avoid.clear()}state.trip=tk;if(I1.via||I2.via){pref.via=I1.via||I2.via}for(const k of [...I1.avoid,...I2.avoid])pref.avoid.add(k);
  if(I1.v!==fIn.value.trim())fIn.value=I1.v;if(I2.v!==tIn.value.trim())tIn.value=I2.v;drawVia();
- const fv=fIn.value,tv=tIn.value;if(fv.trim()&&!tv.trim()){doFindV(fv);return}if(!fv.trim()||!tv.trim()){if(explicit)out.innerHTML=`<p class="warn">${!fv.trim()?'Add a starting place or address':'Add a destination or address'}.</p>`;return}
+ const fv=fIn.value,tv=tIn.value;if(fv.trim()&&!tv.trim()){if(explicit)tIn.focus();return}if(!fv.trim()||!tv.trim()){if(explicit)out.innerHTML=`<p class="warn">${!fv.trim()?'Add a starting place or address':'Add a destination or address'}.</p>`;return}
  const needs=!exact(fv)||!exact(tv);if(needs&&CANGEO)out.innerHTML='<p class="sm warn" style="color:var(--wt)">Finding the nearest main road…</p>';
  let A,B;try{[A,B]=await Promise.all([resolveAny(fv,trk.checked),resolveAny(tv,trk.checked)])}catch(e){if(id!==runId)return;clearRoute();state.alts=[];drawVia();out.innerHTML=`<p class="warn">${e&&e.code==='not_granted'?'Address lookup needs permission to ask Claude. Pick a place from the list instead.':e&&e.code==='rate_limited'?'Too many lookups just now. Try again in a minute.':e&&(e.code==='network'||e.code==='noapi')?'Address lookup isn’t available right now. Pick a place from the list instead.':'Couldn’t place that address on Long Island. Try adding the town, or pick a place from the list.'}</p>`;return}
  if(id!==runId)return;
