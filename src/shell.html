@@ -179,11 +179,15 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 .fld:focus-within label{color:var(--ink)}
 .ask .swap,.ask .go{margin-top:4px}
 .ask .swap{font-size:17px;height:30px}
+.ask .clr{margin-top:6px;font:700 10.5px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--wt);background:transparent;border:1.5px solid var(--wt);border-radius:14px;padding:7px 11px 6px;cursor:pointer}
+.ask .clr:hover{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+.ask .clr[hidden]{display:none}
 @media (max-width:640px){
  .rail .kicker,.rail .kicker span{font-size:18px}
  .ask{grid-template-columns:1fr;gap:12px}
  .ask .fld input[type=text]{width:100%;font-size:17px}
  .ask .fld input[type=text]::placeholder{font-size:17px}
+ .ask .clr{position:absolute;right:40px;bottom:-8px;margin:0;padding:5px 8px 4px;font-size:9.5px;border-width:1px}
 }
 </style>
 </head>
@@ -191,10 +195,10 @@ body.routing .sh,body.spotting .sh{filter:grayscale(1) contrast(.42) brightness(
 <header id="sound">
  <div class="rail"><h1 class="kicker">Long Island<span>, by road</span></h1><div id="zoom"><button id="zout" type="button" aria-label="Zoom out">−</button><span id="zr">100%</span><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zfit" type="button" aria-label="Fit the island">⤢</button></div></div>
  <form id="rform" class="ask" autocomplete="off">
-  <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button class="go" type="submit" aria-label="Show the way">→</button>
+  <span class="fld"><input id="from" type="text" list="places" placeholder="a place or address" enterkeyhint="next"><label for="from">From</label></span><button id="swap" class="swap" type="button" aria-label="Swap start and destination">⇄</button><span class="fld"><input id="to" type="text" list="places" placeholder="anywhere on the island" enterkeyhint="go"><label for="to">To</label></span><button class="go" type="submit" aria-label="Show the way">→</button><button id="clear" class="clr" type="button" hidden aria-label="Clear both boxes and reset the map">Clear</button>
  </form>
  <div id="out" aria-live="polite"></div>
- <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label><button id="clear" class="lite" type="button">clear</button></div>
+ <div id="opts" class="opts" hidden><span id="sum"></span><span id="via"></span><label class="opt" id="pkopt"><input id="truck" type="checkbox"> no parkways</label></div>
  <div id="info" hidden aria-live="polite"></div>
 </header>
 <datalist id="places"></datalist>
