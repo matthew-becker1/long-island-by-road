@@ -275,11 +275,17 @@ function flash(pt){pinsG.innerHTML=`<circle class="ping" cx="${pt[0]}" cy="${pt[
 
 /* ---------- route UI ---------- */
 const fIn=document.getElementById('from'),tIn=document.getElementById('to'),trk=document.getElementById('truck'),out=document.getElementById('out');
-function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();showClr();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
+function setEnd(which,name){(which==='from'?fIn:tIn).value=name;closeCard();dirty=true;showClr();(which==='from'?tIn:fIn).value?run(true):(which==='from'?tIn:fIn).focus()}
 document.getElementById('swap').onclick=()=>{[fIn.value,tIn.value]=[tIn.value,fIn.value];run()};
-const clr=document.getElementById('clear');const showClr=()=>{clr.hidden=!(fIn.value||tIn.value||state.route)};
-function resetAll(){runId++;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();showClr();fIn.focus()}
-clr.onclick=resetAll;[fIn,tIn].forEach(i=>i.addEventListener('input',showClr));
+/* the → search button turns into a × once a trip is showing; editing either box turns it back */
+const goB=document.getElementById('go');let dirty=false,xDown=false;
+const showClr=()=>{const x=!dirty&&(!!state.route||out.innerHTML.trim()!=='');goB.classList.toggle('x',x);goB.type=x?'button':'submit';goB.setAttribute('aria-label',x?'Clear both boxes and reset the map':'Show the way');goB.title=x?'Clear':''};
+function resetAll(){runId++;fIn.value='';tIn.value='';pref.via=null;pref.avoid.clear();state.trip=null;state.spot=null;clearRoute();unspot();state.alts=[];out.innerHTML='';drawVia();closeCard();fit();dirty=false;showClr();fIn.focus()}
+/* a blur-triggered search can flip the button mid-click; that same click must not clear */
+goB.addEventListener('pointerdown',()=>{xDown=goB.classList.contains('x')});
+goB.addEventListener('click',e=>{if(goB.classList.contains('x')){e.preventDefault();if(xDown||e.detail===0)resetAll()}xDown=false});
+[fIn,tIn].forEach(i=>i.addEventListener('input',()=>{dirty=true;showClr()}));
+new MutationObserver(showClr).observe(out,{childList:true});
 document.getElementById('rform').onsubmit=e=>{e.preventDefault();run(true)};trk.onchange=()=>run();
 [fIn,tIn].forEach(i=>i.addEventListener('change',()=>{if(exact(i.value))run()}));
 setTimeout(()=>document.querySelector('.hint')?.classList.add('gone'),8000);
@@ -312,7 +318,7 @@ let runId=0;const pref={via:null,avoid:new Set()};
 const roadOf=s=>{const f=find(s.replace(/^the\s+/i,''));return f&&f.r?f.r:null};
 function intent(v){let via=null,avoid=[];v=v.replace(/\s+(?:instead of|not|avoid(?:ing)?|skip(?:ping)?)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:via|using|taking|take)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)avoid.push(k);return ''});
  v=v.replace(/\s+(?:via|using|taking|take|by way of)\s+(?:the\s+)?([^,;]+?)(?=\s+(?:instead of|not|avoid)\s+|$)/i,(m,r)=>{const k=roadOf(r);if(k)via=k;return ''});return {v:v.trim(),via,avoid}}
-async function run(explicit){const id=++runId;showClr();
+async function run(explicit){const id=++runId;dirty=false;
  if(!tIn.value.trim()&&/\s+to\s+/i.test(fIn.value)){const [x,...y]=fIn.value.split(/\s+to\s+/i);fIn.value=x;tIn.value=y.join(' to ')}
  const I1=intent(fIn.value),I2=intent(tIn.value);const tk=I1.v.toLowerCase()+'|'+I2.v.toLowerCase();if(state.trip&&tk!==state.trip&&tk.split('|').sort().join('|')!==state.trip.split('|').sort().join('|')){pref.via=null;pref.avoid.clear()}state.trip=tk;if(I1.via||I2.via){pref.via=I1.via||I2.via}for(const k of [...I1.avoid,...I2.avoid])pref.avoid.add(k);
  if(I1.v!==fIn.value.trim())fIn.value=I1.v;if(I2.v!==tIn.value.trim())tIn.value=I2.v;drawVia();
